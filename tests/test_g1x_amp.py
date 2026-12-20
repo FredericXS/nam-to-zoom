@@ -62,6 +62,28 @@ class G1XAmpTests(unittest.TestCase):
             prepare_amp(self.bank, self.out, path)
         self.assertFalse(self.out.exists())
 
+    @unittest.skipUnless(os.environ.get("G1X_TI_CGT"), "optional TI C6000 toolchain")
+    def test_c674x_objects(self):
+        import wave
+        wav = self.root / "cab.wav"
+        with wave.open(str(wav), "wb") as stream:
+            stream.setparams((1, 2, 44100, 0, "NONE", ""))
+            stream.writeframes(struct.pack("<3h", 8192, -4096, 2048))
+        subprocess.run([sys.executable, ROOT / "tools/build_g1x_objects.py", self.bank, wav,
+                        "--output", self.out, "--ti", os.environ["G1X_TI_CGT"]], check=True)
+        report = json.loads((self.out / "objects.json").read_text())
+        self.assertEqual(report["cab_history_bytes"], 12)
+        self.assertEqual(report["amp_history_bytes"], 20076)
+        self.assertFalse(report["installation_enabled"])
+        self.assertFalse(report["hardware_verified"])
+        self.assertFalse(list(self.out.glob("*.ZD2")))
+        amp = (self.out / "amp.obj").read_bytes()
+        cab = (self.out / "cab.obj").read_bytes()
+        self.assertIn(b"N2ZBankWeights", amp)
+        self.assertNotIn(b"N2ZBankWeights", cab)
+        self.assertIn(b"G1XCabCoefficients", cab)
+        self.assertNotIn(b"G1XCabCoefficients", amp)
+
     @unittest.skipUnless(sys.platform == "linux" and (STOMP/"tools/zd2_make_effect.py").is_file(),
                          "requires Linux and the patched Stomphacks development tools")
     def test_callback(self):
@@ -83,6 +105,7 @@ class G1XAmpTests(unittest.TestCase):
                  else ["-fno-pie", "-no-pie"])
         subprocess.run([compiler, *flags, "-std=c99", "-O2", "-fno-strict-aliasing", "-ffp-contract=off",
                         "-Wno-unknown-pragmas", "-I", self.out, "-I", cab,
+                        "-I", ROOT/"dsp/g1x_four",
                         ROOT/"tests/g1x_amp_probe.c", cab/"fir.c", "-lm", "-o", exe], check=True)
         runner = os.environ.get("G1X_AMP_RUNNER")
         subprocess.run([runner, exe] if runner else [exe], check=True, timeout=45)

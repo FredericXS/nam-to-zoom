@@ -77,6 +77,40 @@ e os cabeçalhos gerados pelo StompHacks. Ele assume 16 amostras por canal,
 o acesso a essa memória, os endereços dos canais e os tempos de execução no
 DSP da G1X FOUR. O espaço livre para arquivos não mede a RAM do DSP.
 
+## Compilação para C674x
+
+O comando de desenvolvimento abaixo gera dois objetos ELF de 32 bits em
+uma pasta nova. Ele requer os fontes completos do StompHacks com as correções
+do projeto, as dependências de validação local e o [TI C6000 CGT 8.3.1](https://www.ti.com/tool/download/C6000-CGT/8.3.1).
+Passe a raiz que contém `bin` e `include` em `--ti`. No PowerShell, use
+`$banco` para o caminho do banco Compact com uma captura e `$ir` para o WAV mono.
+
+```powershell
+python tools/build_g1x_objects.py $banco $ir --ti 'C:\ti\ti-cgt-c6000_8.3.1' --output .\objetos-locais
+```
+
+O teste de compilação usou Linux, CGT 8.3.1 e o alvo C6740 little-endian.
+O script verifica o formato dos objetos, a presença da função de áudio
+de cada bloco e a ausência de símbolos externos pendentes. O WAV é
+convertido para 44,1 kHz no computador. Os coeficientes ficam em `cab.obj`.
+Os pesos do modelo ficam em `amp.obj`. O gabinete recebe o sinal mono e
+preserva os dois canais no bypass. Cada bloco requer uma instância própria.
+
+| Objeto | Histórico de áudio exigido |
+| --- | --- |
+| `amp.obj` | 20.076 bytes |
+| `cab.obj` | 4 bytes por coeficiente, até 6.144 bytes |
+
+Essa tabela exclui código, constantes, pilha e estado de cada instância.
+O limite de 1.536 coeficientes vem do leitor de WAV. A duração viável em
+tempo real ainda depende de medições. O teste em computador exercita os
+dois blocos em cadeia, inclusive com bypass independente e memória separada.
+Faltam validar o contrato com o firmware, a alocação e o tempo por bloco.
+
+A pasta gerada contém dados privados do modelo e do IR. O script não
+produz arquivos ZD2, não usa MIDI e não altera o plano de instalação.
+Os objetos ainda precisam da interface de cada efeito com o firmware.
+
 ## Espaço para um banco Compact
 
 Para consultar o espaço no Windows, salve [g1x_space.py](../tools/g1x_space.py)
@@ -222,8 +256,8 @@ simulação para a G1X FOUR.
 
 ## Blocos independentes
 
-O protótipo em dsp/standalone_ir é um FIR mono independente em C para testes
-no computador. Não selecione Cabinet IR durante o treino do NAM se quiser
+O FIR em `dsp/standalone_ir` é a referência em C para testar a rotina de
+gabinete em `dsp/g1x_four/cab.c`. Não selecione Cabinet IR durante o treino do NAM se quiser
 manter as etapas separadas. Essa opção original incorpora o gabinete ao NAM.
 O teste test_g1x_chain liga o núcleo Compact ao FIR em blocos de 16 amostras,
 com pesos sintéticos e WAV de teste. O limite de 1536 coeficientes reproduz o

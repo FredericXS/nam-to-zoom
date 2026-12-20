@@ -4,9 +4,18 @@
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
+#ifdef G1X_REPLAY_UNITS
+#include "amp_unit.c"
+#include "cab_unit.c"
+#else
 #include "amp.c"
-#include "fir.h"
 #include "test_weights.h"
+#define G1X_CAB_TAPS 19
+#include "cab.c"
+const float G1XCabCoefficients[G1X_CAB_TAPS] = {
+    0.625f, -0.25f, 0.0625f, [18] = 0.125f
+};
+#endif
 
 static uint32_t storage[SH_STATE_GUARD_WORD + 2];
 static float history[PAIR_HISTORY_FLOATS + 2];
@@ -66,11 +75,55 @@ static void render(float *out, int knob, float value)
     }
 }
 
+static void replay_chain(void)
+{
+    static float memory[G1X_CAB_TAPS + 2];
+    static uint32_t state[SH_STATE_GUARD_WORD + 2];
+    static N2ZCab reference;
+    float mix[1], dry[32], mono[16], expected[16];
+    uint32_t bounds[3];
+    void *cab[] = {NULL, mix, state, bounds};
+    assert((uintptr_t)(memory + G1X_CAB_TAPS + 1) <= UINT32_MAX);
+    bounds[0] = (uint32_t)(uintptr_t)(memory+1);
+    bounds[1] = (uint32_t)(uintptr_t)(memory+1+G1X_CAB_TAPS);
+    bounds[2] = G1X_CAB_TAPS*sizeof(float);
+    memory[0] = memory[G1X_CAB_TAPS+1] = 123;
+    for (int k=1; k<=G1X_CAB_TAPS; ++k) memory[k] = NAN;
+    state[SH_STATE_GUARD_WORD] = SH_STATE_GUARD;
+    state[SH_STATE_GUARD_WORD+1] = 123;
+    assert(n2z_cab_load(&reference, G1XCabCoefficients, G1X_CAB_TAPS));
+    init();
+    for (int n=0; n<113; ++n) { signal_block(n); process(); }
+    for (int n=0; n<BLOCKS; ++n) {
+        signal_block(n);
+        coeff[0] = (n%5 == 0) ? 0 : 1;
+        process();
+        memcpy(dry, bus, sizeof bus);
+        mix[0] = (n%7 == 0) ? 0 : (n%7 == 1) ? 0.5f : 1;
+        for (int i=0; i<16; ++i) mono[i] = 0.5f*(dry[i]+dry[i+16]);
+        n2z_cab_process(&reference, mono, expected, 16, 0);
+        n2z_g1x_cab(cab, ctx);
+        if (!mix[0]) assert(!memcmp(dry, bus, sizeof bus));
+        for (int i=0; i<32; ++i) {
+            float y = (1-mix[0])*dry[i] + mix[0]*expected[i%16];
+            assert(fabsf(bus[i]-y)<1e-6f);
+        }
+        assert(memory[0] == 123 && memory[G1X_CAB_TAPS+1] == 123);
+        assert(state[SH_STATE_GUARD_WORD] == SH_STATE_GUARD);
+        assert(state[SH_STATE_GUARD_WORD+1] == 123);
+    }
+    signal_block(19);
+    memcpy(dry, bus, sizeof bus);
+    mix[0] = 1;
+    bounds[1] -= 4;
+    bounds[2] -= 4;
+    n2z_g1x_cab(cab, ctx);
+    assert(!memcmp(dry, bus, sizeof bus));
+}
+
 int main(void)
 {
-    static float base[SAMPLES], changed[SAMPLES], wet[SAMPLES];
-    static N2ZCab ir;
-    const float taps[] = {0.625f, -0.25f, 0.0625f};
+    static float base[SAMPLES], changed[SAMPLES];
     float dry[32];
     render(base, SH_PARAM_VOL, 0.5f);
     for (int k=3; k<=7; ++k) {
@@ -81,13 +134,7 @@ int main(void)
     }
     render(changed, SH_PARAM_VOL, 0.25f);
     for (int i=0; i<SAMPLES; ++i) assert(changed[i] == base[i]*0.5f);
-    assert(n2z_cab_load(&ir, taps, 3));
-    for (int n=0; n<BLOCKS; ++n)
-        n2z_cab_process(&ir, base+16*n, wet+16*n, 16, n==10);
-    for (int i=2; i<SAMPLES; ++i) {
-        float expected = i/16==10 ? base[i] : taps[0]*base[i]+taps[1]*base[i-1]+taps[2]*base[i-2];
-        assert(fabsf(wet[i]-expected)<1e-6f);
-    }
+    replay_chain();
     signal_block(8);
     memcpy(dry,bus,sizeof(bus));
     coeff[0] = 0;
