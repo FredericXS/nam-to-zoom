@@ -47,6 +47,8 @@ class BankMixTests(unittest.TestCase):
                        "-I", str(ROOT / "dsp/nam_a2_compact")]
             if os.name == "nt":
                 command += ["-Wl,/export:test_blend", "-Wl,/export:test_warmup"]
+            else:
+                command.append("-fPIC")
             subprocess.run(command + [str(wrapper), "-o", str(library_path)],
                            check=True, capture_output=True)
             library = ctypes.CDLL(str(library_path))

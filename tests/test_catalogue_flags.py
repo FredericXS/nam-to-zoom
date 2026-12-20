@@ -16,7 +16,7 @@ import flst_check
 import zoomzt2
 
 
-def catalogue():
+def catalogue(size=12506):
     header = dict(name="BLANK.ZD2")
     groups = []
     for group in (1, 2, 4, 7):
@@ -25,7 +25,7 @@ def catalogue():
                         catalog_flags=flag)
                    for index, flag in enumerate((0, 1, 128, 255))]
         groups.append(dict(group=group, groupname=group, effects=effects))
-    return flst_check.pad_to_native(zoomzt2.ZT2.build([header, groups]), 12506)
+    return flst_check.pad_to_native(zoomzt2.ZT2.build([header, groups]), size)
 
 
 class CatalogueFlagsTests(unittest.TestCase):

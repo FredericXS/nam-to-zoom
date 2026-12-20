@@ -10,7 +10,11 @@ from .deploy import BANK_NAME, BANK_ID
 from .devices import G1X_FOUR
 
 ROOT = Path(__file__).resolve().parents[2]
+# The portable ZIP relocates the tracked Compact assets into release/templates.
+# Never substitute another template if the portable one fails its hash check.
 TEMPLATE = ROOT / "release/templates/bank-1.ZD2"
+if not TEMPLATE.parent.exists() and not (ROOT / "runtime/portable.marker").exists():
+    TEMPLATE = ROOT / "release/precompiled/compact/bank-1.ZD2"
 TEMPLATE_HASH = "94a02cf32aa61eb8fddbe8e99c4b15949b2627f955e3416923b59720cf9a88c8"
 ICON_HASH = "5a8e36db1d3dcd2d49ce7b77e30c362017b6856fb3cd0284b2c2f6afa516baf8"
 # Constant offsets bound to the exact template above.

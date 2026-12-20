@@ -30,7 +30,6 @@ class G1XTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             require_supported_device(0x6e, 13, "2.00")
 
-    @unittest.skipUnless(TEMPLATE.exists(), "requires official v1.2.3 portable templates")
     def test_simulation(self):
         bank = MagicMock()
         buf = bytearray(TEMPLATE.read_bytes())
@@ -71,34 +70,28 @@ class CatalogueTests(unittest.TestCase):
                 simulate_catalogue(broken)
 
     def test_diff_tracks_reorder_and_version_separately_from_status(self):
-        import os
         from nam2zoom.deploy import _flst
         from nam2zoom.g1x import compare_catalogues
-        source = os.getenv("G1X_STOCK_CATALOGUE")
-        if not source:
-            self.skipTest("requires stock catalogue")
-        stock = Path(source).read_bytes()
+        from test_catalogue_flags import catalogue
+        stock = catalogue(size=8502)
         codec = _flst().zoomzt2.ZT2
         table = codec.parse(stock)
         rows = table[1][0].effects
-        rows[0].installed = 0
+        rows[0].installed = 1
         rows[1].version = "9.99"
         rows[0], rows[1] = rows[1], rows[0]
         diff = compare_catalogues(stock, codec.build(table))
-        self.assertEqual(diff["current"]["installed"], 83)
+        self.assertEqual(diff["current"]["installed"], diff["reference"]["installed"] + 1)
         self.assertEqual(len(diff["changed"]), 2)
         self.assertTrue(diff["order_changed"])
         self.assertFalse(diff["added"] or diff["removed"] or diff["bank_conflicts"])
-        self.assertFalse(diff["changed"][f"0x{rows[1].id:08x}"]["after"]["installed"])
+        self.assertTrue(diff["changed"][f"0x{rows[1].id:08x}"]["after"]["installed"])
         self.assertEqual(diff["changed"][f"0x{rows[0].id:08x}"]["after"]["version"], "9.99")
 
     def test_diff_reports_added_bank_and_existing_id_conflict(self):
-        import os
         from nam2zoom.g1x import _catalogue_plan, compare_catalogues
-        source = os.getenv("G1X_STOCK_CATALOGUE")
-        if not source:
-            self.skipTest("requires stock catalogue")
-        stock = Path(source).read_bytes()
+        from test_catalogue_flags import catalogue
+        stock = catalogue(size=8502)
         planned, _ = _catalogue_plan(stock)
         diff = compare_catalogues(stock, planned)
         self.assertFalse(diff["changed"] or diff["removed"] or diff["order_changed"])

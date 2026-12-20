@@ -22,6 +22,13 @@ STOCK = os.getenv("G1X_STOCK_CATALOGUE")
 PAIR = (["ZOOM G Series 0"], ["ZOOM G Series 1"])
 
 
+def local_catalogue():
+    if STOCK:
+        return Path(STOCK).read_bytes()
+    from test_catalogue_flags import catalogue
+    return catalogue(size=reader.SIZE)
+
+
 class FakeTransport:
     def __init__(self, files, firmware=b"2.00", corrupt=False):
         self.files = iter(files)
@@ -106,9 +113,15 @@ class G1XReaderTests(unittest.TestCase):
             self.read(t)
         self.assertEqual(t.trace[-2:], [zoom_command(0x60,9), zoom_command(0x53)])
 
-    @unittest.skipUnless(STOCK, "requires the stock FLST")
+    def test_missing_parser_does_not_open_midi(self):
+        with tempfile.TemporaryDirectory() as folder, patch.object(
+                reader, "_flst", side_effect=ImportError), patch.object(reader, "list_ports") as ports:
+            with self.assertRaisesRegex(RuntimeError, "Missing catalogue dependency"):
+                reader.snapshot(Path(folder))
+            ports.assert_not_called()
+
     def test_two_reads_no_overwrite(self):
-        original = Path(STOCK).read_bytes()
+        original = local_catalogue()
         with tempfile.TemporaryDirectory() as folder:
             def capture():
                 return reader.snapshot(Path(folder))
@@ -122,10 +135,9 @@ class G1XReaderTests(unittest.TestCase):
             self.assertEqual(len(list(Path(folder).iterdir())), 2)
 
 
-@unittest.skipUnless(STOCK and TEMPLATE.exists(), "requires stock FLST and portable templates")
 class RehearsalTests(unittest.TestCase):
     def setUp(self):
-        self.old = Path(STOCK).read_bytes()
+        self.old = local_catalogue()
         import_path = str(ROOT / ".tooling/stomphacks/tools-pedal")
         if import_path not in sys.path:
             sys.path.insert(0, import_path)
@@ -135,7 +147,7 @@ class RehearsalTests(unittest.TestCase):
     def test_existing_bank_allows_snapshot_but_not_replacement(self):
         from nam2zoom.g1x import _catalogue_plan, catalogue_entries
         installed, _ = _catalogue_plan(self.old)
-        self.assertEqual(len(catalogue_entries(installed)), 149)
+        self.assertEqual(len(catalogue_entries(installed)), len(catalogue_entries(self.old)) + 1)
         with self.assertRaisesRegex(ValueError, "already exists"):
             _catalogue_plan(installed)
 
@@ -164,7 +176,11 @@ class RehearsalTests(unittest.TestCase):
         self.assertEqual(candidate.target, 2)
         self.assertTrue(candidate.checksum_valid)
         self.assertEqual(candidate.data[16:], buf[16:])
-        result = rehearse(source, Path(STOCK))
+        with tempfile.TemporaryDirectory() as folder:
+            saved = Path(folder) / reader.FILENAME
+            saved.write_bytes(self.old)
+            result = rehearse(source, saved)
+            self.assertEqual(saved.read_bytes(), self.old)
         self.assertEqual(result["catalogue_sha256"], result["restored_sha256"])
         self.assertTrue(result["original_entries_preserved"])
         self.assertEqual(result["simulated_installed"], result["installed"] + 1)

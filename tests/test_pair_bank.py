@@ -86,6 +86,13 @@ class PairBankTests(unittest.TestCase):
         clang = find_clang()
         if not clang:
             self.skipTest("host Clang unavailable")
+        compiler = [clang, "-m32", "-O3", "-ffp-contract=off"]
+        math_libs = []
+        if sys.platform.startswith("linux"):
+            # Keep both paths at float32 precision. The i386 x87 default can
+            # retain extended precision in registers between operations.
+            compiler.extend(["-msse2", "-mfpmath=sse"])
+            math_libs.append("-lm")
         bank = Path(os.environ.get("NAM2ZOOM_PAIR_BANK", ROOT / ".tooling/pair-bank-test-input"))
         source = (ROOT / "tests/fixtures/bank_effect_scalar.c").read_text(encoding="utf-8")
         production = (ROOT / "dsp/nam_a2_bank_zd2/bank_effect.c").read_text(encoding="utf-8")
@@ -185,13 +192,13 @@ int {variant}_guards(void) {{
 }}
 ''', encoding="ascii")
                 obj = path / "wrapper.obj"
-                subprocess.run([clang, "-m32", "-O3", "-ffp-contract=off",
+                subprocess.run([*compiler,
                                 "-Wno-unknown-pragmas", "-c", str(wrapper), "-o", str(obj)],
                                check=True, capture_output=True)
                 objects.append(str(obj))
             exe = folder / "probe.exe"
-            link = subprocess.run([clang, "-m32", "-O3", "-ffp-contract=off", *objects,
-                                   str(ROOT / "tests/pair_bank_probe.c"), "-o", str(exe)],
+            link = subprocess.run([*compiler, *objects,
+                                   str(ROOT / "tests/pair_bank_probe.c"), *math_libs, "-o", str(exe)],
                                   capture_output=True, text=True)
             self.assertEqual(link.returncode, 0, link.stdout + link.stderr)
             result = subprocess.run([str(exe)], capture_output=True, text=True)

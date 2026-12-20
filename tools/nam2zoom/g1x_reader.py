@@ -7,6 +7,7 @@ import tempfile
 from msplus_midi import ReadOnlyMSPlus, list_ports, open_default_device
 from msplus_protocol import IDENTITY_REQUEST, filename_request, zoom_command
 from .devices import G1X_FOUR
+from .deploy import _flst
 from .g1x import catalogue_entries
 
 FILENAME = "FLST_SEQ.ZT2"
@@ -56,6 +57,11 @@ def read_catalogue():
 def snapshot(parent: Path):
     if not parent.is_dir():
         raise ValueError("Choose an existing directory")
+    # A source checkout may lack the portable catalogue parser. Fail before MIDI.
+    try:
+        _flst()
+    except ImportError as exc:
+        raise RuntimeError("Missing catalogue dependency. Use the complete v1.2.3 portable package.") from exc
     data = read_catalogue()
     entries = catalogue_entries(data)
     report = dict(device=G1X_FOUR.name, firmware=G1X_FOUR.firmware,

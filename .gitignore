@@ -18,3 +18,8 @@ n2z-bank-*/
 *.user
 *.suo
 *.log
+
+# Local G1X FOUR diagnostic snapshots and user captures
+G1X-read-*/
+*.[Zz][Tt]2
+*.[Nn][Aa][Mm]

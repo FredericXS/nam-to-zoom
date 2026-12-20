@@ -57,6 +57,10 @@ O eventual ensaio de inclusão deve partir dos bytes do arquivo do usuário.
 
 ## Testes do fork
 
+Use o código da branch `g1x-four`. A versão Compact usada aqui tem 14 camadas.
+A v2.0.1 do projeto original usa o A2 Lite com 23 camadas e outros arquivos de banco.
+Mantenha a instalação usada para converter capturas em uma pasta separada.
+
 Trabalhe em uma **cópia** do [pacote original v1.2.3 para Windows x64](https://github.com/freelender/nam-to-zoom/releases/tag/v1.2.3).
 Na raiz deste repositório, use o SDK .NET 10 para compilar a interface.
 
@@ -97,11 +101,25 @@ ainda não foram medidas. O FIR ainda não está empacotado como efeito Zoom.
 
 ## Validação local
 
-No Linux, com as dependências de áudio, MIDI e de leitura ZT2 instaladas,
-use os diretórios release/templates e .tooling/stomphacks da versão portátil.
-A variável G1X_STOCK_CATALOGUE deve apontar para o catálogo de fábrica.
-Execute a partir do repositório
+Os testes abaixo usam um catálogo sintético e uma conexão MIDI simulada.
+No Linux, use Python com `construct`, `mido`, `numpy`, `scipy` e `soundfile`,
+além de um compilador C disponível como `cc`. Copie a pasta
+`.tooling/stomphacks` do pacote portátil v1.2.3 para o mesmo caminho na raiz
+do repositório. Execute o comando a partir dessa raiz.
 
 ```sh
 PYTHONPATH=tools:tests python3 -m unittest test_g1x test_g1x_session test_g1x_chain
 ```
+
+Somente o teste da referência de fábrica requer `G1X_STOCK_CATALOGUE`.
+Para incluí-lo, defina essa variável com o caminho do arquivo de fábrica
+2.00 descrito acima. Não use o catálogo personalizado da pedaleira nesse teste.
+
+A inspeção do banco no código-fonte usa `release/precompiled/compact` na
+ausência de `release/templates`. O pacote portátil exige `release/templates`.
+O verificador confere o SHA-256 do modelo-base e do ícone nos dois casos.
+
+Para a suíte completa do projeto, use os fontes do StompHacks e do
+zoom-zt2 nas revisões de `release/dependencies.json` com as correções
+aplicadas por `release/build_cross_platform.py`. O teste de ícones precisa
+de `convert_zic.py`, ausente no ZIP portátil.

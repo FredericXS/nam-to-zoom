@@ -35,6 +35,7 @@ def inside(resources, work):
     import construct
     from nam2zoom.bank import load_models, prepare_bank, build_bank
     from nam2zoom.hybrid import classify
+    from nam2zoom.g1x import inspect_bank
     from nam2zoom.platforms import data_root, renderer
     from test_compact_shape import model
     from msplus_midi import choose_ports
@@ -70,6 +71,10 @@ def inside(resources, work):
             models = load_models([exported] * count, [f"AMP{i + 1}" for i in range(count)], profile=profile)
             manifest = prepare_bank(models, work / f"{profile}-{count}", profile=profile)
             built = build_bank(manifest)
+            if profile == "compact" and count == 1:
+                report = inspect_bank(built)
+                assert report["labels"] == ["AMP1", "EMPTY"]
+                assert report["installation_enabled"] is False
             for artifact in (built, built.with_suffix(".ZIC")):
                 key = f"{profile}-{count}{artifact.suffix}"
                 assert hashlib.sha256(artifact.read_bytes()).hexdigest() == golden[key], key
