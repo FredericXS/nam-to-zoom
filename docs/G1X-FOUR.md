@@ -18,16 +18,19 @@ modo normal, com alimentação estável. Abra o PowerShell nessa pasta.
 
 **O teste grava na memória da pedaleira.** Enter cancela. Digitar
 `TESTAR` autoriza a gravação temporária. O teste verifica a identidade e o
-espaço, salva uma cópia local do índice e transfere 19.657 bytes de dados
-inertes, o tamanho do banco Compact original com um modelo. Usa um nome
+espaço e salva uma cópia local do índice. Com 24.540 a 32.719 bytes livres,
+transfere 12.000 bytes inertes. A partir de 32.720 bytes livres, transfere
+19.657 bytes, o tamanho do banco Compact original com um modelo. Com menos
+de 24.540 bytes livres, encerra antes de gravar. Usa um nome
 aleatório `ZTxxxxxx.TMP`, verifica a leitura, apaga o temporário e confere
-o índice. Os comandos de escrita e exclusão ficam restritos ao temporário.
+o índice e o espaço livre. Os comandos de escrita e exclusão ficam restritos ao temporário.
 Não precisa fornecer a captura. Nenhum efeito é registrado ou executado.
 
 Não interrompa o processo nem desconecte o cabo. Uma falha pode deixar um
 arquivo temporário ou uma sessão aberta. Nesse caso mantenha a alimentação
 e a conexão USB e preserve a saída do terminal para diagnóstico.
-`USB OK` confirma somente a transferência. O carregamento e as chamadas
+`USB OK` confirma somente a transferência do tamanho indicado. Uma instalação
+exige espaço adicional para atualizar o índice. O carregamento e as chamadas
 de áudio do DSP na G1X FOUR continuam pendentes.
 
 ## Identificação pelo Windows

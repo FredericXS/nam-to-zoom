@@ -17,7 +17,21 @@ from nam2zoom.deploy import _flst
 
 CAT = "FLST_SEQ.ZT2"
 SIZE = 19657  # v1.2.3 Compact, one model
-MIN_FREE = SIZE + 8502 + 3 * 4096
+SHORT_SIZE = 12000
+# G1X FOUR 2.00 uses 4096-byte pages with 6 bytes of file-chain metadata.
+# Keep three payload pages free. This test never writes another index.
+PAGE = 4090
+RESERVE = 3 * PAGE
+
+
+def trial_size(maximum, available):
+    if not 0 <= available <= maximum or maximum <= 0:
+        raise fs.TransferError("Leitura de espaco invalida")
+    for size in (SIZE, SHORT_SIZE):
+        pages = (size + PAGE - 1) // PAGE
+        if available >= pages * PAGE + RESERVE:
+            return size
+    raise fs.TransferError(f"Teste USB requer {6 * PAGE} bytes livres. Disponivel {available}.")
 
 
 class Trial(fs.FileSession):
@@ -81,8 +95,7 @@ class Trial(fs.FileSession):
             raise fs.TransferError("Falha ao ler o indice da G1X")
         maximum, available = self.disk_usage()
         print(f"G1X FOUR 2.00 | Livre {available} de {maximum} bytes")
-        if not MIN_FREE <= available <= maximum:
-            raise fs.TransferError("Espaco insuficiente ou leitura invalida")
+        size = trial_size(maximum, available)
         if not self.present(CAT) or self.present(self.name):
             raise fs.TransferError("Falha ao verificar o nome temporario")
         if any(row[1].upper() == self.name for row in rows):
@@ -93,11 +106,11 @@ class Trial(fs.FileSession):
             raise OSError("Falha na copia local")
         print("Indice salvo em", backup)
         # The trial data cannot be interpreted as an effect. No private files needed.
-        payload = b"USBTEST!" + bytes(range(256)) * (SIZE // 256 + 1)
-        print(f"Transferindo {self.name} ({SIZE} bytes). Mantenha o USB e a alimentacao.")
+        payload = b"USBTEST!" + bytes(range(256)) * (size // 256 + 1)
+        print(f"Transferindo {self.name} ({size} bytes). Mantenha o USB e a alimentacao.")
         self.armed = True
         try:
-            fs.verified_upload(self, self.name, payload[:SIZE])
+            fs.verified_upload(self, self.name, payload[:size])
             self.delete(self.name)
             self.close()
         finally:
@@ -107,7 +120,10 @@ class Trial(fs.FileSession):
         self.removed = True
         if self.fetch(CAT) != original:
             raise fs.TransferError("Indice divergente")
-        return available
+        total_after, free_after = self.disk_usage()
+        if (total_after, free_after) != (maximum, available):
+            raise fs.TransferError(f"Espaco mudou de {available} para {free_after}. Nao repita o teste.")
+        return size, free_after
 
 
 def execute(transport, folder):
@@ -121,7 +137,7 @@ def execute(transport, folder):
     trial = Trial(transport)
     try:
         trial.pcmode_on()
-        free = trial.run(folder)
+        size, free = trial.run(folder)
     except BaseException:
         trial.armed = False
         if trial.abort():
@@ -140,9 +156,11 @@ def execute(transport, folder):
             trial.pcmode_off()
         if trial.started and not trial.removed:
             print("Transferencia incompleta. Pode ter sobrado", trial.name)
+        if not trial.started:
+            print("Nenhum comando de gravacao foi enviado.")
         raise
     trial.pcmode_off()
-    print(f"USB OK | {SIZE} bytes verificados | temporario removido | indice intacto | livre antes {free}")
+    print(f"USB OK | {size} bytes verificados | temporario removido | indice intacto | livre {free}")
 
 
 def one_port(names):

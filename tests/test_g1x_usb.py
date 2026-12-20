@@ -18,6 +18,14 @@ except ModuleNotFoundError:
 
 
 class WireTests(unittest.TestCase):
+    def test_space_limits(self):
+        self.assertEqual(usb.trial_size(3087950, 24540), 12000)
+        self.assertEqual(usb.trial_size(3087950, 32719), 12000)
+        self.assertEqual(usb.trial_size(3087950, 32720), 19657)
+        for free in (-1, 24539, 3087951):
+            with self.assertRaises(usb.fs.TransferError):
+                usb.trial_size(3087950, free)
+
     def test_never_opens_catalogue_or_effect_for_writing(self):
         trial = usb.Trial(None)
         trial.armed = True
@@ -40,7 +48,8 @@ class TrialTests(unittest.TestCase):
         files = {usb.CAT: catalogue(8502), "EXISTING.ZD2": b"keep"}
         if case == "conflict":
             files[name] = b"keep"
-        pedal = mock.MockPedal(files, disk_available=1 if case == "full" else 65536)
+        free = {"full": 24539, "short": 24540, "corrupt": 24540}.get(case, 65536)
+        pedal = mock.MockPedal(files, disk_available=free)
         if case == "corrupt":
             pedal.fault = mock.Fault("corrupt_stored", name=name, block=4)
         if case == "disconnect":
@@ -49,7 +58,7 @@ class TrialTests(unittest.TestCase):
                     (b"2.01" if case == "wrong" else b"2.00"))
         with tempfile.TemporaryDirectory() as d, patch.object(
                 usb.secrets, "token_hex", return_value="abc123"), redirect_stdout(io.StringIO()):
-            if case == "ok":
+            if case in ("ok", "short"):
                 usb.execute(pedal, d)
                 self.assertEqual(next(Path(d).glob("*/" + usb.CAT)).read_bytes(), files[usb.CAT])
             else:
@@ -61,6 +70,9 @@ class TrialTests(unittest.TestCase):
             self.assertEqual(edits, [])
         else:
             self.assertTrue(edits)
+            if case in ("ok", "short"):
+                total = sum(p[10] + 128*p[11] for p in edits if p[4] == 35)
+                self.assertEqual(total, 12000 if case == "short" else 19657)
             for p in edits:
                 if p[4] != 35:
                     self.assertTrue(p.endswith(name.encode()+b"\0"))
@@ -72,6 +84,6 @@ class TrialTests(unittest.TestCase):
             self.assertEqual(pedal.pcmode, 0)
 
     def test_wire(self):
-        for case in ("ok", "full", "wrong", "conflict", "corrupt", "disconnect"):
+        for case in ("ok", "short", "full", "wrong", "conflict", "corrupt", "disconnect"):
             with self.subTest(case=case):
                 self.run_trial(case)
