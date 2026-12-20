@@ -3,7 +3,32 @@
 Base MIT nam2zoom v1.2.3, commit 5bb02a20. Mantenha os créditos e as licenças
 dos componentes de terceiros. A identificação MIDI foi confirmada em uma G1X FOUR no Windows com a
 versão portátil original. O leitor executado pelo PowerShell também obteve duas leituras iguais
-do catálogo real. Os testes de áudio e gravação continuam restritos ao computador.
+do catálogo real. O áudio foi testado no computador. O teste opcional de transferência USB foi validado em simulador.
+
+## Teste USB no Windows
+
+Use o [script g1x_usb.py](../tools/g1x_usb.py) na pasta extraída do nam2zoom
+**v1.2.3 Windows x64**, ao lado de `nam2zoom.exe`. Feche o Guitar Lab,
+o nam2zoom e outros programas MIDI. Conecte uma única G1X FOUR 2.00 em
+modo normal, com alimentação estável. Abra o PowerShell nessa pasta.
+
+```powershell
+.\runtime\python\python.exe -B .\g1x_usb.py
+```
+
+**O teste grava na memória da pedaleira.** Enter cancela. Digitar
+`TESTAR` autoriza a gravação temporária. O teste verifica a identidade e o
+espaço, salva uma cópia local do índice e transfere 19.657 bytes de dados
+inertes, o tamanho do banco Compact original com um modelo. Usa um nome
+aleatório `ZTxxxxxx.TMP`, verifica a leitura, apaga o temporário e confere
+o índice. Os comandos de escrita e exclusão ficam restritos ao temporário.
+Não precisa fornecer a captura. Nenhum efeito é registrado ou executado.
+
+Não interrompa o processo nem desconecte o cabo. Uma falha pode deixar um
+arquivo temporário ou uma sessão aberta. Nesse caso mantenha a alimentação
+e a conexão USB e preserve a saída do terminal para diagnóstico.
+`USB OK` confirma somente a transferência. O carregamento e as chamadas
+de áudio do DSP na G1X FOUR continuam pendentes.
 
 ## Identificação pelo Windows
 
@@ -79,8 +104,8 @@ simulação para a G1X FOUR.
   CRCs e os 8502 bytes. Salva a cópia e o relatório numa nova pasta local.
   Não lê patches. A cópia é do índice, sem os binários de efeitos.
 * **Check G1X bank** verifica um banco Compact de um modelo com o respectivo
-  ícone. Requer o modelo-base exato da v1.2.3. A alteração de destino e CRC
-  só existe na memória. O comando Build effect original continua gerando
+  ícone. Requer o modelo-base exato da v1.2.3. A prévia em memória usa um ícone BMP monocromático
+  de 47 × 30 pixels, ajusta o destino e recalcula o CRC. Preserva o código DSP. O comando Build effect original continua gerando
   arquivos para MS Plus. A instalação na G1X FOUR permanece desativada.
 * **Simulate G1X** usa um banco e um catálogo já presentes no computador.
   O mecanismo de transferência do projeto recebe um armazenamento fictício.

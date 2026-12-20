@@ -21,6 +21,30 @@ ICON_HASH = "5a8e36db1d3dcd2d49ce7b77e30c362017b6856fb3cd0284b2c2f6afa516baf8"
 WEIGHTS, LABELS = 12267, 14907
 
 
+def amp_icon():
+    """Original NAM faceplate, 47 x 30, 1-bit BMP for a FOUR amp slot."""
+    glyphs = ((17, 25, 21, 19, 17, 17, 17),
+              (14, 17, 17, 31, 17, 17, 17),
+              (17, 27, 21, 21, 17, 17, 17))
+    rows = []
+    for y in range(30):
+        bits = 0
+        for x in range(47):
+            black = (x in (1, 45) and 1 <= y <= 28 or
+                     y in (1, 8, 28) and 1 <= x <= 45 or
+                     4 <= y <= 5 and 4 <= x <= 42 and x % 6 in (1, 2, 3))
+            if 11 <= y < 25 and 6 <= x < 42:
+                letter, col = divmod(x - 6, 12)
+                black = (glyphs[letter][(y - 11) // 2] << (col // 2)) & 16
+            if not black:
+                bits |= 1 << (63 - x)
+        rows.append(bits.to_bytes(8, "big"))
+    pixels = b"".join(reversed(rows))
+    header = struct.pack("<2sIII", b"BM", 62 + len(pixels), 0, 62)
+    dib = struct.pack("<IiiHHIIiiII", 40, 47, 30, 1, 1, 0, len(pixels), 2835, 2835, 0, 0)
+    return header + dib + bytes.fromhex("00000000 ffffff00") + pixels
+
+
 def _preview(path: Path):
     """Confine the candidate to memory. No portable module or hardware output."""
     template = TEMPLATE.read_bytes()
@@ -53,19 +77,28 @@ def _preview(path: Path):
     errors = audit_bytes(raw, icon, {})
     if errors:
         raise ValueError("Bank audit failed: " + ", ".join(errors))
-    preview = bytearray(raw)
+    original = parse_zd2_bytes(raw)
+    frame = original.chunks[0]
+    if frame.tag != "ICON" or frame.offset != 128 or frame.length != 1261:
+        raise ValueError("Unexpected MS Plus icon layout")
+    bmp = amp_icon()
+    suffix = raw[frame.offset + 8 + frame.length:]
+    preview = bytearray(raw[:frame.offset + 4] + struct.pack("<I", len(bmp)) + bmp + suffix)
     struct.pack_into("<I", preview, 12, 2)
     struct.pack_into("<I", preview, 8, compute_checksum(preview))
     candidate = parse_zd2_bytes(bytes(preview))
     if (not candidate.checksum_valid or candidate.target != 2 or
             candidate.effect_id != BANK_ID or candidate.dspload != 150 or
-            candidate.version != "0.01" or raw[:8] != preview[:8] or raw[16:] != preview[16:]):
+            candidate.version != "0.01" or raw[:8] != preview[:8] or raw[16:132] != preview[16:132]
+            or candidate.chunks[0].data != bmp or preview[136 + len(bmp):] != suffix
+            or candidate.data_chunk.data != original.data_chunk.data):
         raise ValueError("Unexpected changes in the G1X preview")
     return candidate, dict(device=G1X_FOUR.name, firmware=G1X_FOUR.firmware,
                 sha256=hashlib.sha256(raw).hexdigest(), labels=labels,
                 source_target=hex(raw[12]), proposed_target="0x02",
                 proposed_crc32=hex(candidate.checksum), dsp_reserved=candidate.dspload,
                 preview_sha256=hashlib.sha256(preview).hexdigest(),
+                preview_bytes=len(preview), preview_icon="BMP 47x30 1bpp",
                 installation_enabled=False, hardware_verified=False)
 
 

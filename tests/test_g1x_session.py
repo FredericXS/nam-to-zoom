@@ -175,7 +175,12 @@ class RehearsalTests(unittest.TestCase):
         candidate, _ = _preview(source)
         self.assertEqual(candidate.target, 2)
         self.assertTrue(candidate.checksum_valid)
-        self.assertEqual(candidate.data[16:], buf[16:])
+        self.assertEqual(candidate.data[16:132], buf[16:132])
+        self.assertEqual(candidate.data[136+302:], buf[136+1261:])
+        bmp = candidate.chunks[0].data
+        self.assertEqual(len(bmp), 302)
+        self.assertEqual(bmp[:2], b"BM")
+        self.assertEqual(struct.unpack_from("<iiHH", bmp, 18), (47, 30, 1, 1))
         with tempfile.TemporaryDirectory() as folder:
             saved = Path(folder) / reader.FILENAME
             saved.write_bytes(self.old)
