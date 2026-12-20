@@ -10,6 +10,8 @@ no computador. O desempenho de áudio na pedaleira ainda precisa de validação.
 
 O [preparador de NAM para Windows](docs/G1X-FOUR.md#preparar-um-nam-sem-gravar-na-pedaleira) usa o banco convertido e o índice atual e salva um plano local com a gravação bloqueada.
 
+O [protótipo com quatro controles](docs/G1X-FOUR.md#nam-com-quatro-controles) reaproveita os pesos do banco Compact em uma única página. A compilação para o DSP ainda está pendente.
+
 A [consulta de espaço](docs/G1X-FOUR.md#espaço-para-um-banco-compact) informa quantos bytes faltam sem gravar na pedaleira.
 O [teste USB opcional para Windows](docs/G1X-FOUR.md#teste-usb-no-windows)
 grava e remove um arquivo temporário na G1X FOUR. Requer confirmação local.

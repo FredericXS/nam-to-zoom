@@ -52,6 +52,10 @@ def main() -> int:
     uninstall.add_argument("--no-backup", action="store_true")
     uninstall.add_argument("--ack-risk", action="store_true")
 
+    amp = sub.add_parser("prepare-g1x-amp", help="offline single-capture, four-control C sources")
+    amp.add_argument("bank", type=Path)
+    amp.add_argument("--plan", type=Path, help="verify against an existing read-only G1X plan")
+    amp.add_argument("--output", type=Path, required=True)
     check = sub.add_parser("check-g1x", help="offline G1X FOUR Compact bank report")
     check.add_argument("bank", type=Path)
     catalogue = sub.add_parser("check-g1x-catalogue", help="simulate catalogue changes in memory")
@@ -67,7 +71,11 @@ def main() -> int:
     diff.add_argument("current", type=Path)
     args = parser.parse_args()
     try:
-        if args.command == "compare-g1x":
+        if args.command == "prepare-g1x-amp":
+            from .g1x_amp import prepare_amp
+            spec = prepare_amp(args.bank, args.output, args.plan)
+            print(f"Offline G1X source only: {spec}. No ZD2 or device write.")
+        elif args.command == "compare-g1x":
             from .g1x import compare_catalogues
             print(json.dumps(compare_catalogues(args.reference.read_bytes(),
                                                 args.current.read_bytes()), indent=2))

@@ -38,6 +38,45 @@ Para recriar o pacote com os fontes da branch, execute
 `python release/build_g1x_prepare.py`. A lista de arquivos é explícita.
 O utilitário USB de escrita temporária não faz parte do pacote.
 
+## NAM com quatro controles
+
+O protótipo em `dsp/g1x_four/amp.c` usa uma única captura Compact. A página
+proposta contém quatro controles. Todos variam de 0 a 100 e iniciam em 50.
+
+| Controle | Função |
+| --- | --- |
+| Input | Ajusta o nível antes do modelo. 50 preserva o nível mono. |
+| Bass | Ajusta a faixa grave abaixo de aproximadamente 250 Hz. |
+| Treb | Ajusta a faixa aguda acima de aproximadamente 2,5 kHz. |
+| Vol | Ajusta o nível de saída. 50 corresponde ao ganho unitário. |
+
+Os médios ficam neutros. Com o bloco ligado, a saída é totalmente processada.
+O bypass conserva os canais esquerdo e direito. O gabinete continua em um
+bloco FIR independente. O código do amplificador não consulta o seletor de
+modelos nem chama a função de leitura do seletor do MS Plus.
+
+O comando de desenvolvimento abaixo funciona a partir dos fontes do fork,
+com as dependências de catálogo descritas na validação local. Usa o banco
+original e o plano existente. Não precisa da pedaleira. Exemplo no PowerShell
+com os caminhos locais dos arquivos em `$banco` e `$plano`.
+
+```powershell
+$env:PYTHONPATH = "tools"
+python -m nam2zoom prepare-g1x-amp $banco --plan $plano --output .\amp-local
+```
+
+O comando confere o plano, copia os 659 pesos para `weights.f32` e gera
+os fontes C e `amp-source.json` em uma pasta nova e privada. O uso de
+`--plan` é opcional. O plano gerado pelo preparador anterior continua sendo
+uma simulação do banco original. O novo código exige compilação própria
+para o DSP, sem alteração desse plano ou do ZD2 de origem.
+
+O teste `test_g1x_amp` exercita a chamada de áudio com um hospedeiro simulado
+e os cabeçalhos gerados pelo StompHacks. Ele assume 16 amostras por canal,
+44,1 kHz e uma região de 20.076 bytes para o histórico. Faltam confirmar
+o acesso a essa memória, os endereços dos canais e os tempos de execução no
+DSP da G1X FOUR. O espaço livre para arquivos não mede a RAM do DSP.
+
 ## Espaço para um banco Compact
 
 Para consultar o espaço no Windows, salve [g1x_space.py](../tools/g1x_space.py)

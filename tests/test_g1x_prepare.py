@@ -74,6 +74,26 @@ class PrepareTests(unittest.TestCase):
             self.assertEqual(bank.data_chunk.data, parse_zd2_bytes(self.bank.read_bytes()).data_chunk.data)
             self.assertTrue(bank.checksum_valid)
 
+    def test_four_controls_use_unchanged_plan(self):
+        from nam2zoom.g1x_amp import prepare_amp
+        archive = self.run_plan()
+        original = archive.read_bytes()
+        calls = self.usb.trace.copy()
+        spec = prepare_amp(self.bank, self.root / "source", archive)
+        self.assertEqual(json.loads(spec.read_text())["g1x"]["snapshot_sha256"], digest(self.original))
+        self.assertEqual(archive.read_bytes(), original)
+        self.assertEqual(self.usb.trace, calls)
+        altered = self.root / "modified.zip"
+        with ZipFile(archive) as src, ZipFile(altered, "w") as dst:
+            for name in src.namelist():
+                data = src.read(name)
+                if name == "simulation/bank.bin":
+                    data = data[:-1] + bytes([data[-1] ^ 1])
+                dst.writestr(name, data)
+        with self.assertRaisesRegex(ValueError, "does not match"):
+            prepare_amp(self.bank, self.root / "bad", altered)
+        self.assertFalse((self.root / "bad").exists())
+
     def test_low_space_keeps_only_snapshot(self):
         self.usb.free = 24540
         with self.assertRaisesRegex(ValueError, "12270"):
