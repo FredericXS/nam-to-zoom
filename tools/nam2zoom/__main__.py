@@ -61,6 +61,7 @@ def main() -> int:
     preview = sub.add_parser("rehearse-g1x", help="RAM-only G1X install and removal rehearsal")
     preview.add_argument("bank", type=Path)
     preview.add_argument("catalogue", type=Path)
+    preview.add_argument("--free-bytes", type=int, help="enforce a measured G1X storage limit")
     diff = sub.add_parser("compare-g1x", help="compare two local G1X catalogues by effect ID")
     diff.add_argument("reference", type=Path)
     diff.add_argument("current", type=Path)
@@ -75,7 +76,10 @@ def main() -> int:
             print(json.dumps(snapshot(args.parent), indent=2))
         elif args.command == "rehearse-g1x":
             from .g1x_rehearsal import rehearse
-            print(json.dumps(rehearse(args.bank, args.catalogue), indent=2))
+            result = rehearse(args.bank, args.catalogue, free_bytes=args.free_bytes)
+            print(json.dumps(result, indent=2))
+            if result.get("blocked"):
+                return 2
         elif args.command == "check-g1x-catalogue":
             from .g1x import simulate_catalogue
             print(json.dumps(simulate_catalogue(args.catalogue.read_bytes()), indent=2))

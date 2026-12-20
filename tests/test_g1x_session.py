@@ -184,7 +184,15 @@ class RehearsalTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             saved = Path(folder) / reader.FILENAME
             saved.write_bytes(self.old)
-            result = rehearse(source, saved)
+            blocked = rehearse(source, saved, free_bytes=24540)
+            self.assertEqual(blocked["blocked"], "insufficient_storage")
+            self.assertEqual(blocked["capacity"]["missing_bytes"], 12270)
+            self.assertEqual(blocked["events"], [])
+            self.assertFalse(blocked["installation_enabled"])
+            result = rehearse(source, saved, free_bytes=36810)
+            self.assertTrue(result["capacity"]["space_ok"])
+            self.assertFalse(result["installation_enabled"])
+            self.assertEqual(result["preview_bytes"], 18698)
             self.assertEqual(saved.read_bytes(), self.old)
         self.assertEqual(result["catalogue_sha256"], result["restored_sha256"])
         self.assertTrue(result["original_entries_preserved"])

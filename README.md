@@ -8,6 +8,7 @@ a inclusão e a remoção de um banco Compact de um modelo em memória.
 arquivos para MS Plus. O bloco IR independente é um protótipo em C para testes
 no computador. O desempenho de áudio na pedaleira ainda precisa de validação.
 
+A [consulta de espaço](docs/G1X-FOUR.md#espaço-para-um-banco-compact) informa quantos bytes faltam sem gravar na pedaleira.
 O [teste USB opcional para Windows](docs/G1X-FOUR.md#teste-usb-no-windows)
 grava e remove um arquivo temporário na G1X FOUR. Requer confirmação local.
 O ZIP desta branch contém o código-fonte. Use a versão portátil **v1.2.3**

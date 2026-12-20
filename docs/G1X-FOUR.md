@@ -3,7 +3,40 @@
 Base MIT nam2zoom v1.2.3, commit 5bb02a20. Mantenha os créditos e as licenças
 dos componentes de terceiros. A identificação MIDI foi confirmada em uma G1X FOUR no Windows com a
 versão portátil original. O leitor executado pelo PowerShell também obteve duas leituras iguais
-do catálogo real. O áudio foi testado no computador. O teste opcional de transferência USB foi validado em simulador.
+do catálogo real. O áudio foi testado no computador. Em uma G1X FOUR 2.00, o teste USB gravou, releu e
+removeu 12.000 bytes temporários. O índice permaneceu idêntico e o espaço
+livre voltou ao valor inicial. O banco NAM ainda não foi executado na pedaleira.
+
+## Espaço para um banco Compact
+
+Para consultar o espaço no Windows, salve [g1x_space.py](../tools/g1x_space.py)
+ao lado de `nam2zoom.exe` na versão portátil v1.2.3. Feche o Guitar Lab e o
+nam2zoom e conecte uma G1X FOUR 2.00 em modo normal. No PowerShell dessa pasta,
+execute o comando abaixo. Ele identifica a pedaleira, entra no modo PC, consulta
+o espaço e sai do modo PC. Não abre arquivos da pedaleira.
+
+```powershell
+.\runtime\python\python.exe -B .\g1x_space.py
+```
+
+A prévia com um modelo e ícone BMP tem 18.698 bytes. O cálculo usa páginas
+com 4.090 bytes úteis e a margem aplicada por `file_session.replace_flst`.
+
+| Uso previsto | Páginas | Espaço reservado |
+| --- | ---: | ---: |
+| Banco com ícone embutido | 5 | 20.450 bytes |
+| Índice de 8.502 bytes e margem de 4.096 bytes | 4 | 16.360 bytes |
+| Total | 9 | 36.810 bytes |
+
+Esse limite vale para o plano atual do fork. O firmware pode impor outros
+requisitos. A mensagem `ESPACO OK` indica apenas capacidade de armazenamento.
+Não comprova que o DSP executará o efeito. Mantenha a instalação desativada
+enquanto a interface do DSP e os controles do modelo não forem validados.
+
+A simulação `rehearse-g1x` aceita `--free-bytes` com o valor da consulta.
+Quando falta espaço, informa `missing_bytes`, encerra com código 2 e não
+inicia a transferência simulada. Sem a opção, o teste usa espaço fictício.
+
 
 ## Teste USB no Windows
 
