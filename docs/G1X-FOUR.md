@@ -7,6 +7,86 @@ do catálogo real. O áudio foi testado no computador. Em uma G1X FOUR 2.00, o t
 removeu 12.000 bytes temporários. O índice permaneceu idêntico e o espaço
 livre voltou ao valor inicial. O banco NAM ainda não foi executado na pedaleira.
 
+## Ensaio offline com dois ZD2
+
+O [G1X-Offline.pyz](../release/G1X-Offline.pyz) gera dois módulos experimentais
+no computador a partir do `plano-g1x.zip` já salvo. A pedaleira pode ficar
+desconectada. Coloque o utilitário ao lado de `nam2zoom.exe` da distribuição
+portátil v1.2.3. Com o caminho do plano na variável `$plano`, execute no PowerShell
+
+```powershell
+.\runtime\python\python.exe -B .\G1X-Offline.pyz --plan $plano
+```
+
+O resultado fica em uma nova subpasta `G1X-offline-*` ao lado do plano.
+O arquivo privado `ensaio-offline.zip` inclui o relatório `validation.json`,
+`N2ZBANK.ZD2` com uma captura Compact e `N2ZCAB.ZD2` com um IR de teste
+sintético. Para usar um IR próprio, acrescente `--ir "C:\Audio\cab.wav"`.
+A versão portátil aceita WAV mono PCM de 16 bits a 44.100 Hz com 1 a 1.536
+amostras. Completa o final com zeros e preserva a duração do processamento.
+O controle Level do gabinete varia de 0 a 100 e inicia em 50, com ganho unitário.
+
+O utilitário confere o banco e o catálogo guardados no plano. Simula a inclusão
+dos dois módulos e a restauração em memória. O arquivo original e a lista da
+pedaleira ficam intactos. O relatório usa o espaço livre registrado no plano.
+O teste não verifica mudanças posteriores na pedaleira.
+
+**Não instale os ZD2 experimentais.** O código para a G1X é diferente do
+banco original usado no planejamento. A compatibilidade com o carregador,
+a execução no DSP e a recuperação após uma falha ainda não foram demonstradas.
+
+### Interface e recursos
+
+O empacotador gera código C674x e tabelas de parâmetros pelo StompHacks.
+Aplica o destino FOUR, as categorias AMP e CABINET, o cabeçalho INFO, os
+ícones BMP e os desenhos internos para a tela da pedaleira. O bloco AMP
+usa uma imagem externa de 47 × 30 e uma interna de 23 × 30. O gabinete
+usa 24 × 30. A área interna do gabinete ocupa quatro faixas de oito pixels,
+com os dois últimos pixels em branco. As rotinas usam 16 amostras por canal,
+áreas de estado separadas e históricos distintos. O formato do descritor de
+memória e o espaço concedido a cada instância precisam de validação física.
+
+| Recurso em bytes | NAM Compact | IR de 1.536 amostras |
+| --- | ---: | ---: |
+| Arquivo experimental de referência | 18.560 | 11.479 |
+| Código | 10.880 | 1.920 |
+| Constantes | 3.454 | 6.776 |
+| Histórico | 20.076 | 6.144 |
+| Estado com sentinela | 132 | 132 |
+| Coeficientes de controle | 64 | 64 |
+| Quadro local da rotina de áudio segundo o compilador | 224 | 0 |
+
+As duas alocações de arquivo consomem oito páginas de 4.090 bytes úteis.
+Com mais quatro páginas para o índice e a margem, o cálculo exige 49.080
+bytes livres. Os 26.220 bytes de histórico são RAM adicional. Não existe
+uma medição de quanta RAM a G1X concede a esses blocos simultaneamente.
+
+O prazo de processamento do par é 362,812 microssegundos a cada 16 amostras
+a 44,1 kHz, incluindo o trabalho do firmware. O FIR cheio requer 24.576
+produtos por bloco. Os quatro acumuladores permitem ao TI CGT 8.3.1
+iniciar um grupo de quatro produtos a cada quatro ciclos no laço principal.
+Esse intervalo exclui inicialização, finais de laço, transições, cache e
+o NAM. A reserva declarada de 150 + 120 usa todas as 270 unidades de
+referência do projeto. Não há estimativa confiável de margem para outros
+efeitos. O tempo real no DSP ainda é desconhecido.
+
+### Compilar o par a partir dos fontes
+
+Use o ambiente completo do StompHacks descrito no guia de desenvolvimento,
+com a pasta `.venv` configurada, o compilador TI 8.3.1 e as dependências de
+áudio, Pillow, crcmod, construct e pyelftools. O exemplo abaixo usa arquivos
+locais e o espaço fornecido na variável `$livre`, em bytes.
+
+```powershell
+python tools/build_g1x_pair.py $banco $ir --ti 'C:\ti\ti-cgt-c6000_8.3.1' --catalogue $indice --free $livre --output .\ensaio-local
+```
+
+O diretório privado `offline` contém os arquivos finais. Os diretórios
+`amp/build` e `cab/build` contêm apenas intermediários do SDK. O comando
+`python release/build_g1x_pair.py` recompila o utilitário portátil com um
+banco sintético e um IR de teste gerado por código. A distribuição não
+inclui capturas pessoais, índices de usuário ou o compilador da TI.
+
 ## Preparar um NAM sem gravar na pedaleira
 
 Com o Guitar Lab e o nam2zoom fechados, conecte apenas uma G1X FOUR 2.00
@@ -262,7 +342,7 @@ manter as etapas separadas. Essa opção original incorpora o gabinete ao NAM.
 O teste test_g1x_chain liga o núcleo Compact ao FIR em blocos de 16 amostras,
 com pesos sintéticos e WAV de teste. O limite de 1536 coeficientes reproduz o
 limite do leitor WAV do projeto. A carga e a memória disponíveis na pedaleira
-ainda não foram medidas. O FIR ainda não está empacotado como efeito Zoom.
+ainda não foram medidas. O gabinete foi empacotado para validação offline.
 
 ## Validação local
 

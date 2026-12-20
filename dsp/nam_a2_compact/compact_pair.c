@@ -10,7 +10,11 @@ typedef struct {
 
 /* Keep outer-loop state out of the convolution's register allocation. */
 #ifdef __TI_COMPILER_VERSION__
+#ifdef G1X_INLINE_PAIR
+#pragma FUNC_ALWAYS_INLINE(pair_layer)
+#else
 #pragma FUNC_CANNOT_INLINE(pair_layer)
+#endif
 #endif
 static void pair_layer(const float *w, float *history, uint16_t *position, PairWork *work,
                        int dilation, float input0, float input1) {

@@ -94,6 +94,51 @@ class PrepareTests(unittest.TestCase):
             prepare_amp(self.bank, self.root / "bad", altered)
         self.assertFalse((self.root / "bad").exists())
 
+    def test_two_offline_modules_from_plan(self):
+        import wave
+        from g1x_offline import reproduce
+        from nam2zoom.deploy import _flst
+        from nam2zoom.g1x_pair import CAB_ID, CAB_NAME, catalogue_check
+        parser = _flst().zoomzt2.zoomzt2()
+        self.original = parser.add_effect(self.original, "CAB1.ZD2", "1.00", 0x05000001)
+        self.usb = Hardware(self.original, 49080)
+        archive = self.run_plan()
+        trace = self.usb.trace.copy()
+        before = archive.read_bytes()
+        app = Path(__file__).resolve().parents[1] / "release/G1X-Offline.pyz"
+        path, report = reproduce(archive, app)
+        self.assertTrue(report["storage_ok"])
+        self.assertEqual(report["minimum_with_reserve"], 49080)
+        self.assertFalse(report["installation_enabled"])
+        self.assertEqual(report["hardware_writes"], 0)
+        self.assertEqual(report["ir"], "synthetic")
+        with ZipFile(path) as z:
+            self.assertEqual(set(z.namelist()), {"N2ZBANK.ZD2", CAB_NAME, "validation.json", "LEIA-ME.txt"})
+            amp = parse_zd2_bytes(z.read("N2ZBANK.ZD2"))
+            cab = parse_zd2_bytes(z.read(CAB_NAME))
+        self.assertEqual((amp.name, amp.group_name, amp.effect_id), ("NAM DEMO", "AMP", 0x04001787))
+        self.assertEqual((cab.name, cab.group_name, cab.effect_id), ("IR CAB", "CABINET", CAB_ID))
+        self.assertIn(struct.pack("<659f", *([0.125]*659)), amp.data_chunk.data)
+        for z, size in ((amp, (47, 30)), (cab, (24, 30))):
+            self.assertTrue(z.checksum_valid)
+            self.assertEqual(z.target, 2)
+            self.assertEqual(struct.unpack_from("<ii", z.chunks[0].data, 18), size)
+        wav = self.root / "test.wav"
+        with wave.open(str(wav), "wb") as f:
+            f.setparams((1, 2, 44100, 0, "NONE", ""))
+            f.writeframes(struct.pack("<3h", 16384, -8192, 4096))
+        custom, info = reproduce(archive, app, wav)
+        self.assertEqual(info["ir_samples"], 3)
+        with ZipFile(custom) as z:
+            self.assertEqual(amp.data, z.read("N2ZBANK.ZD2"))
+            new = parse_zd2_bytes(z.read(CAB_NAME))
+            self.assertTrue(new.checksum_valid)
+            self.assertIn(struct.pack("<3f", .5, -.25, .125) + bytes(1533*4), new.data_chunk.data)
+        self.assertEqual(self.usb.trace, trace)
+        self.assertEqual(archive.read_bytes(), before)
+        with self.assertRaisesRegex(ValueError, "in use"):
+            catalogue_check(parser.add_effect(self.original, CAB_NAME, "0.01", CAB_ID))
+
     def test_low_space_keeps_only_snapshot(self):
         self.usb.free = 24540
         with self.assertRaisesRegex(ValueError, "12270"):

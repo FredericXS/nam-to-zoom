@@ -80,7 +80,7 @@ static void replay_chain(void)
     static float memory[G1X_CAB_TAPS + 2];
     static uint32_t state[SH_STATE_GUARD_WORD + 2];
     static N2ZCab reference;
-    float mix[1], dry[32], mono[16], expected[16];
+    float mix[4] = {0,0,0,0.5f}, dry[32], mono[16], expected[16];
     uint32_t bounds[3];
     void *cab[] = {NULL, mix, state, bounds};
     assert((uintptr_t)(memory + G1X_CAB_TAPS + 1) <= UINT32_MAX);
@@ -101,12 +101,13 @@ static void replay_chain(void)
         memcpy(dry, bus, sizeof bus);
         mix[0] = (n%7 == 0) ? 0 : (n%7 == 1) ? 0.5f : 1;
         for (int i=0; i<16; ++i) mono[i] = 0.5f*(dry[i]+dry[i+16]);
+        mix[3] = n%11 ? 0.5f : 0.25f;
         n2z_cab_process(&reference, mono, expected, 16, 0);
         n2z_g1x_cab(cab, ctx);
         if (!mix[0]) assert(!memcmp(dry, bus, sizeof bus));
         for (int i=0; i<32; ++i) {
-            float y = (1-mix[0])*dry[i] + mix[0]*expected[i%16];
-            assert(fabsf(bus[i]-y)<1e-6f);
+            float y = (1-mix[0])*dry[i] + mix[0]*expected[i%16]*2*mix[3];
+            assert(fabsf(bus[i]-y)<2e-5f);
         }
         assert(memory[0] == 123 && memory[G1X_CAB_TAPS+1] == 123);
         assert(state[SH_STATE_GUARD_WORD] == SH_STATE_GUARD);

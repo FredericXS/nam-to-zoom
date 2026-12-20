@@ -5,8 +5,9 @@ A branch `g1x-four` permite ler e comparar o catálogo de efeitos e simular
 a inclusão e a remoção de um banco Compact de um modelo em memória.
 
 **A instalação na G1X FOUR está desativada.** O botão Build effect ainda gera
-arquivos para MS Plus. O bloco IR independente é um protótipo em C para testes
-no computador. O desempenho de áudio na pedaleira ainda precisa de validação.
+arquivos para MS Plus. O [ensaio offline com dois ZD2](docs/G1X-FOUR.md#ensaio-offline-com-dois-zd2)
+gera um amplificador NAM e um gabinete IR independentes para análise local.
+O desempenho e a memória disponível no DSP da pedaleira ainda precisam de validação.
 
 O [preparador de NAM para Windows](docs/G1X-FOUR.md#preparar-um-nam-sem-gravar-na-pedaleira) usa o banco convertido e o índice atual e salva um plano local com a gravação bloqueada.
 

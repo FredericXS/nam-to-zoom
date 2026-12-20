@@ -5,6 +5,7 @@
 #define COMPACT_CHANNELS 3
 #include "compact_kernel.h"
 #include "compact_pair.h"
+#define G1X_INLINE_PAIR 1
 #pragma FUNC_ALWAYS_INLINE(compact_process_pair)
 #include "compact_pair.c"
 
@@ -25,6 +26,12 @@ typedef struct {
 typedef char StateFits[(sizeof(AmpState) <= SH_STATE_BYTES) ? 1 : -1];
 extern const uint32_t N2ZBankWeights[PAIR_WEIGHTS];
 
+#ifdef __TI_COMPILER_VERSION__
+#pragma FUNC_ALWAYS_INLINE(safe)
+#pragma FUNC_ALWAYS_INLINE(normalized)
+#pragma FUNC_ALWAYS_INLINE(positions_valid)
+#pragma FUNC_ALWAYS_INLINE(restart)
+#endif
 static int normalized(float x) { return x >= 0.0f && x <= 1.0f; }
 static float safe(float x) { return x > -8.0f && x < 8.0f ? x : 0.0f; }
 
