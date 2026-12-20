@@ -7,6 +7,37 @@ do catálogo real. O áudio foi testado no computador. Em uma G1X FOUR 2.00, o t
 removeu 12.000 bytes temporários. O índice permaneceu idêntico e o espaço
 livre voltou ao valor inicial. O banco NAM ainda não foi executado na pedaleira.
 
+## Preparar um NAM sem gravar na pedaleira
+
+Com o Guitar Lab e o nam2zoom fechados, conecte apenas uma G1X FOUR 2.00
+em modo normal. Salve [G1X-Preparar.pyz](../release/G1X-Preparar.pyz) ao
+lado de `nam2zoom.exe` no pacote portátil v1.2.3. Abra o PowerShell nessa pasta.
+
+```powershell
+.\runtime\python\python.exe -B .\G1X-Preparar.pyz
+```
+
+Arraste o `N2ZBANK.ZD2` original para a janela e pressione Enter.
+O arquivo `N2ZBANK.ZIC` deve estar na mesma pasta do banco. Use
+`--label NOME` para exigir a etiqueta exata do modelo antes de abrir MIDI.
+
+O comando identifica a G1X, consulta o espaço e lê duas vezes o índice
+atual na mesma conexão. Fecha as portas MIDI antes de simular a inclusão
+e a remoção do banco no computador. Os únicos comandos USB permitidos
+são identificação, entrada e saída do modo PC, consulta de espaço e leitura
+do índice. Nenhum patch é acessado e não há uma opção para instalar.
+
+O programa cria uma pasta local `G1X-read-*`. Ela contém uma cópia do
+índice atual, um relatório e, se houver espaço e o ensaio passar, o
+arquivo `plano-g1x.zip`. O ZIP contém dados privados do banco e do catálogo.
+Guarde-o localmente. Os dados de simulação servem para revisão e não devem
+ser enviados à pedaleira. Uma reversão bem-sucedida em memória não garante
+recuperação física. Gere um novo plano após qualquer alteração no Guitar Lab.
+
+Para recriar o pacote com os fontes da branch, execute
+`python release/build_g1x_prepare.py`. A lista de arquivos é explícita.
+O utilitário USB de escrita temporária não faz parte do pacote.
+
 ## Espaço para um banco Compact
 
 Para consultar o espaço no Windows, salve [g1x_space.py](../tools/g1x_space.py)

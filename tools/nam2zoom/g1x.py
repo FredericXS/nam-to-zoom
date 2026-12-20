@@ -6,10 +6,9 @@ import struct
 
 from zd2 import compute_checksum, parse_zd2_bytes
 from offline_effect_audit import audit_bytes
-from .deploy import BANK_NAME, BANK_ID
+from .deploy import BANK_NAME, BANK_ID, ROOT
 from .devices import G1X_FOUR
 
-ROOT = Path(__file__).resolve().parents[2]
 # The portable ZIP relocates the tracked Compact assets into release/templates.
 # Never substitute another template if the portable one fails its hash check.
 TEMPLATE = ROOT / "release/templates/bank-1.ZD2"
