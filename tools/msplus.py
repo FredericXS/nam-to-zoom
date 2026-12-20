@@ -19,7 +19,7 @@ from msplus_midi import (
     open_default_device,
 )
 from msplus_protocol import MS_PLUS_DEVICE, ProtocolError
-from nam2zoom.devices import require_supported_device, identify_profile
+from nam2zoom.devices import require_supported_device, identify_profile, G1X_FOUR
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -88,6 +88,9 @@ def probe_device(timeout: float = 0.75) -> dict[str, Any]:
         with open_default_device(inputs[0], outputs[0], timeout=timeout) as transport:
             with ReadOnlyMSPlus(transport) as pedal:
                 identity = pedal.identify()
+        if (identity.family_code, identity.model_number, identity.version) == G1X_FOUR.identity:
+            return {"status": "read_only", "message": "Zoom G1X FOUR 2.00 · read only",
+                    "hardware_tested": False, "firmware": identity.version}
         profile = identify_profile(identity.family_code, identity.model_number, identity.version)
         if profile is None:
             return {"status": "unsupported", "message": "Unsupported pedal / firmware",

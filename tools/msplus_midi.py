@@ -221,7 +221,7 @@ class ReadOnlyMSPlus(AbstractContextManager["ReadOnlyMSPlus"]):
             names.append(name)
         raise ProtocolError(f"File listing exceeded the safety limit of {maximum} entries")
 
-    def download_file(self, filename: str) -> bytes:
+    def download_file(self, filename: str, *, expected_size: int | None = None) -> bytes:
         request = filename_request(
             0x20,
             filename,
@@ -238,13 +238,12 @@ class ReadOnlyMSPlus(AbstractContextManager["ReadOnlyMSPlus"]):
         )
         # zoom-zt2 performs this open-for-read exchange twice. Preserve that
         # observed sequence until hardware captures establish its semantics.
-        opened = False
         try:
             self.transport.exchange(request, self._command_response(0x60))
-            opened = True
             self.transport.exchange(request, self._command_response(0x60))
 
             result = bytearray()
+            blocks = 0
             while True:
                 self.transport.exchange(
                     zoom_command(0x60, 0x05, 0x00, device_id=self.device_id),
@@ -275,10 +274,15 @@ class ReadOnlyMSPlus(AbstractContextManager["ReadOnlyMSPlus"]):
                 block = parse_file_block(response)
                 if block is None:
                     break
+                blocks += 1
+                if expected_size is not None and (len(result) + len(block.data) > expected_size
+                                                  or blocks > 128):
+                    raise ProtocolError("Unexpected file length or block count")
                 result.extend(block.data)
+            if expected_size is not None and len(result) != expected_size:
+                raise ProtocolError(f"Incomplete file: {len(result)} of {expected_size} bytes")
         finally:
-            if opened:
-                self._close_file()
+            self._close_file()
         return bytes(result)
 
     def _close_file(self) -> None:

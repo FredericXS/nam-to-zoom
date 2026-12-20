@@ -1,0 +1,107 @@
+# G1X FOUR 2.00 · desenvolvimento experimental
+
+Base MIT nam2zoom v1.2.3, commit 5bb02a20. Mantenha os créditos e as licenças
+dos componentes de terceiros. A identificação MIDI foi confirmada em uma G1X FOUR no Windows com a
+versão portátil original. O leitor executado pelo PowerShell também obteve duas leituras iguais
+do catálogo real. Os testes de áudio e gravação continuam restritos ao computador.
+
+## Identificação pelo Windows
+
+Use a pasta extraída do ZIP original nam2zoom-v1.2.3-windows-x64.zip.
+SHA-256 852b1b9ff22fc04d379ee4d201ba0ee34508c468b89ccaa3daafbadf194ef6d8.
+Feche o Guitar Lab e o nam2zoom, mantenha só a G1X FOUR ligada via USB em
+modo normal e abra o PowerShell na pasta que contém nam2zoom.exe.
+
+```powershell
+.\runtime\python\python.exe -B .\tools\msplus.py identify
+```
+
+O comando original identificou o aparelho sem entrar no modo PC. Exemplo
+de resposta no Windows para o firmware 2.00.
+
+```text
+Device ID: 0x00
+Family: 0x006e
+Model: 0x000d
+Version: 2.00
+```
+
+O perfil de leitura corresponde a essa família, modelo e versão. A identificação
+não comprova acesso ao catálogo nem autoriza uma transferência de escrita.
+
+## Primeiro teste do catálogo com a versão portátil original
+
+Na pasta de nam2zoom.exe execute o código em docs/read-g1x-v123.ps1 ou
+cole o conteúdo diretamente no PowerShell. Não requer instalar o fork.
+Use apenas uma G1X FOUR 2.00, em modo normal. O teste ativa o modo
+PC temporariamente, baixa o índice duas vezes e confere o CRC de blocos,
+o tamanho, a igualdade e a estrutura dos dados. Grava uma cópia validada
+em uma subpasta nova no Windows. Não acessa os patches.
+
+A referência do atualizador de fábrica 2.00 tem 8502 bytes, 148 entradas e
+84 efeitos instalados. O SHA-256 da referência é
+`9711bdc85f93d646dab0f40d0346bd12627f7b8c306322fb69b52c6d11970939`.
+O catálogo real pode ter sido alterado pelo Guitar Lab. Um hash diferente
+por si só não significa corrupção.
+
+## Comparação local
+
+Os números indicam o estado do índice. A leitura não testa cada binário nem
+sua disponibilidade para download. Preserve o catálogo da própria pedaleira.
+
+Para comparar duas cópias locais no fork, com a pasta tools no PYTHONPATH, use
+`python -m nam2zoom compare-g1x referencia.zt2 FLST_SEQ.ZT2`. O comando associa
+entradas por ID, verifica a ordem relativa, nome, versão e estado de instalação
+e lista eventuais conflitos com o nome ou ID do banco NAM. Não acessa MIDI.
+O eventual ensaio de inclusão deve partir dos bytes do arquivo do usuário.
+
+## Testes do fork
+
+Trabalhe em uma **cópia** do [pacote original v1.2.3 para Windows x64](https://github.com/freelender/nam-to-zoom/releases/tag/v1.2.3).
+Na raiz deste repositório, use o SDK .NET 10 para compilar a interface.
+
+```powershell
+dotnet build apps/nam2zoom-avalonia -r win-x64 -c Release --self-contained
+```
+
+Copie `apps/nam2zoom-avalonia/bin/Release/net10.0/win-x64/nam2zoom.dll`
+para a pasta que contém `nam2zoom.exe`. Mescle a pasta `tools` desta branch
+com a pasta `tools` da cópia, preservando os outros arquivos da distribuição.
+Inicie o aplicativo nessa cópia. Use apenas os controles de leitura e
+simulação para a G1X FOUR.
+
+* **Read G1X catalogue** abre uma sessão temporária no modo PC mediante
+  identidade compatível, lê apenas FLST_SEQ.ZT2 duas vezes e confere os
+  CRCs e os 8502 bytes. Salva a cópia e o relatório numa nova pasta local.
+  Não lê patches. A cópia é do índice, sem os binários de efeitos.
+* **Check G1X bank** verifica um banco Compact de um modelo com o respectivo
+  ícone. Requer o modelo-base exato da v1.2.3. A alteração de destino e CRC
+  só existe na memória. O comando Build effect original continua gerando
+  arquivos para MS Plus. A instalação na G1X FOUR permanece desativada.
+* **Simulate G1X** usa um banco e um catálogo já presentes no computador.
+  O mecanismo de transferência do projeto recebe um armazenamento fictício.
+  O ensaio inclui apenas ZD2 com ícone interno, hipótese baseada na imagem
+  de fábrica. A simulação verifica a ordem de cópia, a leitura de retorno,
+  a remoção e a restauração exata do índice. Não representa o tempo de
+  gravação da flash, quedas de energia ou recuperação física.
+
+## Blocos independentes
+
+O protótipo em dsp/standalone_ir é um FIR mono independente em C para testes
+no computador. Não selecione Cabinet IR durante o treino do NAM se quiser
+manter as etapas separadas. Essa opção original incorpora o gabinete ao NAM.
+O teste test_g1x_chain liga o núcleo Compact ao FIR em blocos de 16 amostras,
+com pesos sintéticos e WAV de teste. O limite de 1536 coeficientes reproduz o
+limite do leitor WAV do projeto. A carga e a memória disponíveis na pedaleira
+ainda não foram medidas. O FIR ainda não está empacotado como efeito Zoom.
+
+## Validação local
+
+No Linux, com as dependências de áudio, MIDI e de leitura ZT2 instaladas,
+use os diretórios release/templates e .tooling/stomphacks da versão portátil.
+A variável G1X_STOCK_CATALOGUE deve apontar para o catálogo de fábrica.
+Execute a partir do repositório
+
+```sh
+PYTHONPATH=tools:tests python3 -m unittest test_g1x test_g1x_session test_g1x_chain
+```

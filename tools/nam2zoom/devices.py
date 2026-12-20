@@ -72,3 +72,7 @@ def require_supported_device(
         f"(family 0x{family_code:04x}, model 0x{model_number:04x}, "
         f"firmware {firmware!r}); expected {expected}"
     )
+
+
+# Detection only. Keep this profile outside the MS Plus write allowlist.
+G1X_FOUR = DeviceProfile("g1x-four", "Zoom G1X FOUR", 0x6E, 0x0D, "2.00", 50, False)

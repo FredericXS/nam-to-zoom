@@ -302,17 +302,20 @@ public sealed partial class MainWindow
 
         var actions = new WrapPanel { Orientation = Orientation.Horizontal };
 
-        foreach (var child in new Control[] { build, Button("Build & install…", () => Build(true)),
+        foreach (var child in new Control[] { build, Button("Read G1X catalogue…", ReadG1X),
+            Button("Check G1X bank…", () => CheckG1X(false)),
+            Button("Simulate G1X…", () => CheckG1X(true)),
+            Button("MS Plus install…", () => Build(true)),
 
-            Button("Uninstall bank…", Uninstall), backup }) {
+            Button("MS Plus uninstall…", Uninstall), backup }) {
 
             child.Margin = new Thickness(0, 0, 8, 8); actions.Children.Add(child);
 
         }
 
-        var actionBody = new StackPanel { Spacing = 8, Children = { Heading("Build & install"), actions,
+        var actionBody = new StackPanel { Spacing = 8, Children = { Heading("Build & diagnostics"), actions,
 
-            Text("Firmware: MS-50G+ 1.40 • MS-70CDR+ 1.20 • MS-60B+ 1.20 experimental. macOS USB-MIDI verification pending.", 12, true) } };
+            Text("G1X FOUR 2.00 · read and simulate only. Build effect produces an MS Plus bank.", 12, true) } };
 
         var actionCard = Card(actionBody);
 
@@ -406,5 +409,61 @@ public sealed partial class MainWindow
 
     }
 
+    private async Task ReadG1X()
+    {
+        var parent = (await StorageProvider.OpenFolderPickerAsync(new() {
+            Title = "Choose where to save a new catalogue snapshot"
+        })).FirstOrDefault()?.TryGetLocalPath();
+        if (parent is null) return;
+        Report("Reading G1X FOUR effect list twice. Keep the pedal connected.");
+        var response = await vm.Backend.RunAsync(["read-g1x", parent]);
+        if (response.Exit != 0) {
+            await Dialog("G1X FOUR · read failed", response.Output, false);
+            return;
+        }
+        using var result = System.Text.Json.JsonDocument.Parse(response.Output);
+        var data = result.RootElement;
+        var folder = data.GetProperty("directory").GetString()!;
+        Report("Verified G1X FOUR catalogue: " + folder);
+        await Dialog("G1X FOUR · two identical reads",
+            $"{data.GetProperty("installed")} installed effects out of {data.GetProperty("entries")} entries.\n\n" +
+            "Saved a local copy in " + folder + "\n\nNo settings or files were changed on the pedal.", false);
+    }
+
+    private async Task CheckG1X(bool simulate)
+    {
+        var files = await StorageProvider.OpenFilePickerAsync(new() {
+            Title = "Select one Compact N2ZBANK.ZD2 for offline review",
+            AllowMultiple = false,
+            FileTypeFilter = [new("Zoom bank") { Patterns = ["*.ZD2", "*.zd2"] }]
+        });
+        var path = files.FirstOrDefault()?.TryGetLocalPath();
+        if (path is null) return;
+        string[] args = ["check-g1x", path];
+        if (simulate) {
+            var catalogue = (await StorageProvider.OpenFilePickerAsync(new() {
+                Title = "Choose the local FLST_SEQ.ZT2 catalogue for simulation",
+                AllowMultiple = false,
+                FileTypeFilter = [new("G1X effect list") { Patterns = ["*.ZT2", "*.zt2"] }]
+            })).FirstOrDefault()?.TryGetLocalPath();
+            if (catalogue is null) return;
+            args = ["rehearse-g1x", path, catalogue];
+        }
+        var result = await vm.Backend.RunAsync(args);
+        if (result.Exit == 0) {
+            Report(result.Output);
+            using var report = System.Text.Json.JsonDocument.Parse(result.Output);
+            var bank = report.RootElement;
+            string summary = simulate
+                ? $"In memory: {bank.GetProperty("entries")} entries → {bank.GetProperty("simulated_entries")} → {bank.GetProperty("entries")}. Original files restored byte for byte."
+                : "The bank matches the single-model Compact template.";
+            await Dialog("G1X FOUR · offline check",
+                $"{bank.GetProperty("labels")[0]} · Compact · DSP reservation {bank.GetProperty("dsp_reserved")}\n\n" +
+                summary + "\n\nNo transfer to hardware. Audio has not been tested. See the activity log for details.", false);
+            return;
+        }
+        await Dialog("Bank check failed",
+            result.Output, false);
+    }
 }
 

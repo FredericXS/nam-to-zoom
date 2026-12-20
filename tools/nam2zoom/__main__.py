@@ -52,9 +52,37 @@ def main() -> int:
     uninstall.add_argument("--no-backup", action="store_true")
     uninstall.add_argument("--ack-risk", action="store_true")
 
+    check = sub.add_parser("check-g1x", help="offline G1X FOUR Compact bank report")
+    check.add_argument("bank", type=Path)
+    catalogue = sub.add_parser("check-g1x-catalogue", help="simulate catalogue changes in memory")
+    catalogue.add_argument("catalogue", type=Path)
+    capture = sub.add_parser("read-g1x", help="read the G1X effect catalogue twice to a new local folder")
+    capture.add_argument("parent", type=Path)
+    preview = sub.add_parser("rehearse-g1x", help="RAM-only G1X install and removal rehearsal")
+    preview.add_argument("bank", type=Path)
+    preview.add_argument("catalogue", type=Path)
+    diff = sub.add_parser("compare-g1x", help="compare two local G1X catalogues by effect ID")
+    diff.add_argument("reference", type=Path)
+    diff.add_argument("current", type=Path)
     args = parser.parse_args()
     try:
-        if args.command == "inspect-hybrid":
+        if args.command == "compare-g1x":
+            from .g1x import compare_catalogues
+            print(json.dumps(compare_catalogues(args.reference.read_bytes(),
+                                                args.current.read_bytes()), indent=2))
+        elif args.command == "read-g1x":
+            from .g1x_reader import snapshot
+            print(json.dumps(snapshot(args.parent), indent=2))
+        elif args.command == "rehearse-g1x":
+            from .g1x_rehearsal import rehearse
+            print(json.dumps(rehearse(args.bank, args.catalogue), indent=2))
+        elif args.command == "check-g1x-catalogue":
+            from .g1x import simulate_catalogue
+            print(json.dumps(simulate_catalogue(args.catalogue.read_bytes()), indent=2))
+        elif args.command == "check-g1x":
+            from .g1x import inspect_bank
+            print(json.dumps(inspect_bank(args.bank), indent=2))
+        elif args.command == "inspect-hybrid":
             print(json.dumps(classify(args.model, args.profile)))
         elif args.command == "adapt":
             from .adapt import adapt as run_adapt

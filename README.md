@@ -1,4 +1,18 @@
-# nam2zoom
+# Zoom Neural Four · G1X FOUR 2.00
+
+Fork experimental do [nam2zoom v1.2.3](https://github.com/freelender/nam-to-zoom/tree/v1.2.3).
+A branch `g1x-four` permite ler e comparar o catálogo de efeitos e simular
+a inclusão e a remoção de um banco Compact de um modelo em memória.
+
+**A instalação na G1X FOUR está desativada.** O botão Build effect ainda gera
+arquivos para MS Plus. O bloco IR independente é um protótipo em C para testes
+no computador. O desempenho de áudio na pedaleira ainda precisa de validação.
+
+[Guia da G1X FOUR para Windows e testes locais](docs/G1X-FOUR.md)
+
+---
+
+## Documentação original do nam2zoom
 
 Cross-platform migration preview: the new .NET 10 Avalonia frontend lives in
 `apps/nam2zoom-avalonia`; the original WinForms app is preserved. See the

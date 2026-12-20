@@ -75,7 +75,8 @@ def _download(name: str, output: Path) -> None:
 
 
 def _flst():
-    sys.path.insert(0, str(STOMP / "tools"))
+    if str(STOMP / "tools") not in sys.path:
+        sys.path.insert(0, str(STOMP / "tools"))
     import flst_check
     return flst_check
 
