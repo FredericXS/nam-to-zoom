@@ -9,11 +9,13 @@ usa um utilitário separado e aceita apenas um módulo identificado pelo SHA-256
 Há risco de impedir a inicialização do aparelho. O botão Build effect ainda gera
 arquivos para MS Plus. O [ensaio offline com dois ZD2](docs/G1X-FOUR.md#ensaio-offline-com-dois-zd2)
 gera um amplificador NAM e um gabinete IR independentes para análise local.
-O desempenho e a memória disponível no DSP da pedaleira ainda precisam de validação.
+O usuário confirmou áudio e controles do VXTB3 em uma G1X FOUR 2.00, inclusive após desligar e religar.
+O [teste de gabinete IR](docs/G1X-FOUR.md#gabinete-ir-após-o-vxtb3) usa um WAV local e preserva esse NAM.
+A execução simultânea dos blocos no DSP ainda precisa de validação.
 
 O [preparador de NAM para Windows](docs/G1X-FOUR.md#preparar-um-nam-sem-gravar-na-pedaleira) usa o banco convertido e o índice atual e salva um plano local com a gravação bloqueada.
 
-O [protótipo com quatro controles](docs/G1X-FOUR.md#nam-com-quatro-controles) reaproveita os pesos do banco Compact em uma única página. O [compilador da TI gera dois objetos separados](docs/G1X-FOUR.md#compilação-para-c674x), um para o NAM e outro para o gabinete. A execução na G1X FOUR ainda está pendente.
+O [protótipo com quatro controles](docs/G1X-FOUR.md#nam-com-quatro-controles) reaproveita os pesos do banco Compact em uma única página. O [compilador da TI gera dois objetos separados](docs/G1X-FOUR.md#compilação-para-c674x), um para o NAM e outro para o gabinete.
 
 A [consulta de espaço](docs/G1X-FOUR.md#espaço-para-um-banco-compact) informa quantos bytes faltam sem gravar na pedaleira.
 O [teste USB opcional para Windows](docs/G1X-FOUR.md#teste-usb-no-windows)

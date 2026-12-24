@@ -5,12 +5,13 @@ dos componentes de terceiros. A identificação MIDI foi confirmada em uma G1X F
 versão portátil original. O leitor executado pelo PowerShell também obteve duas leituras iguais
 do catálogo real. O áudio foi testado no computador. Em uma G1X FOUR 2.00, o teste USB gravou, releu e
 removeu 12.000 bytes temporários. O índice permaneceu idêntico e o espaço
-livre voltou ao valor inicial. O banco NAM ainda não foi executado na pedaleira.
+livre voltou ao valor inicial. O usuário confirmou que o NAM VXTB3
+funcionou na G1X FOUR 2.00, com áudio e controles, inclusive após desligar e
+religar. Esse resultado vale para o módulo específico do teste.
 
 ## Teste restrito de um NAM
 
-**Risco de falha de inicialização sem recuperação garantida.** O módulo
-experimental ainda não rodou no DSP da G1X FOUR. A gravação do índice
+**Risco de falha de inicialização sem recuperação garantida.** A gravação do índice
 substitui o arquivo anterior e pode ficar incompleta se houver uma interrupção.
 O utilitário não altera patches, firmware ou arquivos de gabinete.
 
@@ -36,7 +37,7 @@ desde a preparação. Guarda o índice e o resultado previsto em uma pasta
 local nova. A cópia é privada e não garante recuperação. Só registra o NAM
 depois da leitura de retorno integral do módulo. O mecanismo verifica o
 índice antes e depois de substituí-lo. A mensagem `INSTALADO` confirma os
-arquivos lidos de volta. O áudio e a inicialização continuam por verificar.
+arquivos lidos de volta. Confira o áudio separadamente.
 
 Em caso de interrupção, mantenha alimentação e USB, não reinicie a pedaleira
 e não execute outra gravação. Guarde a saída inteira. A opção separada
@@ -47,6 +48,72 @@ o módulo correspondam exatamente à instalação. Não serve para reparar um
 
 Os testes em `tests/test_g1x_nam.py` usam um transporte simulado. Para
 recriar o pacote a partir do molde, use `python release/build_g1x_nam.py`.
+
+## Gabinete IR após o VXTB3
+
+O [G1X-IR.pyz](../release/G1X-IR.pyz) prepara um efeito independente
+`CABINET → IR CAB` a partir de um WAV de gabinete no Windows. O teste
+físico de IR e a execução simultânea no DSP estão pendentes. Há risco de
+travamento ou falha de inicialização sem recuperação garantida.
+
+Use a pasta portátil original v1.2.3 e o mesmo plano usado para instalar
+o VXTB3. Preserve toda a pasta G1X-read correspondente. Com o caminho
+do plano em `$plano`, o comando a seguir faz apenas a conversão e verificação
+local. Arraste o WAV quando solicitado. O arquivo permanece no computador.
+
+```powershell
+.\runtime\python\python.exe -B .\G1X-IR.pyz --plan $plano
+```
+
+Use um IR mono em WAV ou WAVEX, até 10 MiB e 500 ms, a 44,1, 48, 88,2
+ou 96 kHz. O programa converte para 44,1 kHz, remove até 10 ms de silêncio
+inicial e limita o filtro a 1.536 amostras (34,83 ms). Informa a energia da
+cauda descartada e interrompe acima de 1%. A opção explícita `--trim`
+aceita essa perda e suaviza as últimas 64 amostras nesse caso. O programa
+atenua o IR se o pico de resposta em frequência exceder ganho unitário.
+O ajuste em dB aparece no terminal. O WAV original fica intacto.
+
+Para iniciar o teste, feche o Guitar Lab e o nam2zoom. Use uma única
+G1X FOUR 2.00 em modo normal, alimentação estável e suspensão desativada.
+Selecione um patch de fábrica, desligue AUTO SAVE e silencie o amplificador.
+
+```powershell
+.\runtime\python\python.exe -B .\G1X-IR.pyz --plan $plano --install
+```
+
+O programa pede autorização local com `INSTALAR IR` antes de abrir o MIDI.
+Enter cancela. A sessão verifica identidade, catálogo pós-NAM, SHA-256 do
+VXTB3, ausência do gabinete e pelo menos 28.630 bytes livres. Só permite
+escrita do gabinete e do índice. Preserva no computador o índice anterior,
+o previsto e o gabinete gerado numa subpasta G1X-IR do plano. A gravação
+do índice começa depois da leitura de volta do IR. A mensagem
+`IR INSTALADO | VXTB3 intacto` confirma a releitura dos arquivos.
+Se a comunicação falhar, mantenha USB e alimentação, preserve a saída
+completa e não reinicie nem repita o comando.
+
+Teste apenas dois blocos, AMP → NAM VXTB3 seguido de CABINET → IR CAB.
+Deixe os outros slots vazios. Comece com volume externo baixo e Level
+abaixo de 50. Alterne o bypass do gabinete com o NAM ligado. Level 50
+preserva o ganho do filtro preparado. Não salve o patch no primeiro teste.
+Em caso de PROCESS OVERFLOW, travamento ou ruído anormal, silencie a saída
+e interrompa o teste.
+
+Para retirar deliberadamente o gabinete com a pedaleira funcionando,
+elimine primeiro as referências ao IR nos patches salvos. Use o mesmo
+plano e forneça em `$copiaIR` o caminho de N2ZCAB.ZD2 salvo na instalação.
+
+```powershell
+.\runtime\python\python.exe -B .\G1X-IR.pyz --plan $plano --remove $copiaIR
+```
+
+A remoção exige a frase `REMOVER IR`, o mesmo índice, o mesmo IR e o
+VXTB3 intacto. Restaura o índice pós-NAM antes de apagar o IR. Não serve
+para recuperar uma instalação interrompida. Remova o IR antes de remover
+o NAM pelo utilitário anterior.
+
+O pacote é gerado por `python release/build_g1x_ir.py`. Os testes em
+`tests/test_g1x_ir.py` usam o simulador mock_pedal do SDK de desenvolvimento.
+Os moldes distribuídos usam dados sintéticos.
 
 ## Ensaio offline com dois ZD2
 
@@ -72,9 +139,8 @@ dos dois módulos e a restauração em memória. O arquivo original e a lista da
 pedaleira ficam intactos. O relatório usa o espaço livre registrado no plano.
 O teste não verifica mudanças posteriores na pedaleira.
 
-**Não instale os ZD2 experimentais.** O código para a G1X é diferente do
-banco original usado no planejamento. A compatibilidade com o carregador,
-a execução no DSP e a recuperação após uma falha ainda não foram demonstradas.
+**Não instale os ZD2 avulsos deste ensaio.** Os utilitários de teste
+reconstroem os módulos a partir de moldes fixos e conferem o índice atual.
 
 ### Interface e recursos
 
@@ -287,8 +353,7 @@ Não interrompa o processo nem desconecte o cabo. Uma falha pode deixar um
 arquivo temporário ou uma sessão aberta. Nesse caso mantenha a alimentação
 e a conexão USB e preserve a saída do terminal para diagnóstico.
 `USB OK` confirma somente a transferência do tamanho indicado. Uma instalação
-exige espaço adicional para atualizar o índice. O carregamento e as chamadas
-de áudio do DSP na G1X FOUR continuam pendentes.
+exige espaço adicional para atualizar o índice. O teste USB não avalia o DSP.
 
 ## Identificação pelo Windows
 
@@ -382,7 +447,7 @@ manter as etapas separadas. Essa opção original incorpora o gabinete ao NAM.
 O teste test_g1x_chain liga o núcleo Compact ao FIR em blocos de 16 amostras,
 com pesos sintéticos e WAV de teste. O limite de 1536 coeficientes reproduz o
 limite do leitor WAV do projeto. A carga e a memória disponíveis na pedaleira
-ainda não foram medidas. O gabinete foi empacotado para validação offline.
+ainda não foram medidas. O gabinete aguarda teste físico.
 
 ## Validação local
 
