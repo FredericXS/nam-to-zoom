@@ -7,6 +7,47 @@ do catálogo real. O áudio foi testado no computador. Em uma G1X FOUR 2.00, o t
 removeu 12.000 bytes temporários. O índice permaneceu idêntico e o espaço
 livre voltou ao valor inicial. O banco NAM ainda não foi executado na pedaleira.
 
+## Teste restrito de um NAM
+
+**Risco de falha de inicialização sem recuperação garantida.** O módulo
+experimental ainda não rodou no DSP da G1X FOUR. A gravação do índice
+substitui o arquivo anterior e pode ficar incompleta se houver uma interrupção.
+O utilitário não altera patches, firmware ou arquivos de gabinete.
+
+O [G1X-NAM.pyz](../release/G1X-NAM.pyz) requer a pasta portátil original
+v1.2.3. Em modo padrão, o comando abaixo só valida os arquivos locais.
+Use o caminho do plano salvo pelo G1X-Preparar em `$plano`.
+
+```powershell
+.\runtime\python\python.exe -B .\G1X-NAM.pyz --plan $plano
+```
+
+O pacote contém um molde sintético. O programa lê só os pesos e o nome
+do modelo para preencher esse molde. Rejeita qualquer resultado diferente
+do único SHA-256 aprovado. Recalcula o índice a partir do original e exige
+igualdade com a simulação guardada. Não aceita um arquivo ZD2 avulso.
+
+A opção explícita `--install` inicia a transferência sem nova pergunta.
+Use apenas no teste autorizado, com volume baixo, energia estável, suspensão
+desabilitada e apenas uma G1X FOUR 2.00 conectada em modo normal. Feche
+Guitar Lab, nam2zoom e outros programas MIDI. Não feche a janela durante a
+operação. O instalador lê duas vezes o índice atual e recusa alterações
+desde a preparação. Guarda o índice e o resultado previsto em uma pasta
+local nova. A cópia é privada e não garante recuperação. Só registra o NAM
+depois da leitura de retorno integral do módulo. O mecanismo verifica o
+índice antes e depois de substituí-lo. A mensagem `INSTALADO` confirma os
+arquivos lidos de volta. O áudio e a inicialização continuam por verificar.
+
+Em caso de interrupção, mantenha alimentação e USB, não reinicie a pedaleira
+e não execute outra gravação. Guarde a saída inteira. A opção separada
+`--remove` serve apenas para uma remoção deliberada com o mesmo plano, sem
+patches dependentes e com a conexão funcionando. Exige que o índice atual e
+o módulo correspondam exatamente à instalação. Não serve para reparar um
+índice truncado. Uma falha pode deixar um arquivo sem registro.
+
+Os testes em `tests/test_g1x_nam.py` usam um transporte simulado. Para
+recriar o pacote a partir do molde, use `python release/build_g1x_nam.py`.
+
 ## Ensaio offline com dois ZD2
 
 O [G1X-Offline.pyz](../release/G1X-Offline.pyz) gera dois módulos experimentais
@@ -214,8 +255,7 @@ com 4.090 bytes úteis e a margem aplicada por `file_session.replace_flst`.
 
 Esse limite vale para o plano atual do fork. O firmware pode impor outros
 requisitos. A mensagem `ESPACO OK` indica apenas capacidade de armazenamento.
-Não comprova que o DSP executará o efeito. Mantenha a instalação desativada
-enquanto a interface do DSP e os controles do modelo não forem validados.
+Não comprova que o DSP executará o efeito. A instalação geral permanece desativada. O teste de um único módulo é experimental.
 
 A simulação `rehearse-g1x` aceita `--free-bytes` com o valor da consulta.
 Quando falta espaço, informa `missing_bytes`, encerra com código 2 e não
@@ -326,7 +366,7 @@ simulação para a G1X FOUR.
 * **Check G1X bank** verifica um banco Compact de um modelo com o respectivo
   ícone. Requer o modelo-base exato da v1.2.3. A prévia em memória usa um ícone BMP monocromático
   de 47 × 30 pixels, ajusta o destino e recalcula o CRC. Preserva o código DSP. O comando Build effect original continua gerando
-  arquivos para MS Plus. A instalação na G1X FOUR permanece desativada.
+  arquivos para MS Plus. A instalação pelo aplicativo permanece desativada.
 * **Simulate G1X** usa um banco e um catálogo já presentes no computador.
   O mecanismo de transferência do projeto recebe um armazenamento fictício.
   O ensaio inclui apenas ZD2 com ícone interno, hipótese baseada na imagem

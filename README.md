@@ -4,7 +4,9 @@ Fork experimental do [nam2zoom v1.2.3](https://github.com/freelender/nam-to-zoom
 A branch `g1x-four` permite ler e comparar o catálogo de efeitos e simular
 a inclusão e a remoção de um banco Compact de um modelo em memória.
 
-**A instalação na G1X FOUR está desativada.** O botão Build effect ainda gera
+**A instalação geral na G1X FOUR está desativada.** O [teste restrito de um NAM](docs/G1X-FOUR.md#teste-restrito-de-um-nam)
+usa um utilitário separado e aceita apenas um módulo identificado pelo SHA-256.
+Há risco de impedir a inicialização do aparelho. O botão Build effect ainda gera
 arquivos para MS Plus. O [ensaio offline com dois ZD2](docs/G1X-FOUR.md#ensaio-offline-com-dois-zd2)
 gera um amplificador NAM e um gabinete IR independentes para análise local.
 O desempenho e a memória disponível no DSP da pedaleira ainda precisam de validação.
