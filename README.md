@@ -4,6 +4,9 @@ Fork experimental do [nam2zoom v1.2.3](https://github.com/freelender/nam-to-zoom
 A branch `g1x-four` permite ler e comparar o catálogo de efeitos e simular
 a inclusão e a remoção de um banco Compact de um modelo em memória.
 
+[Neural Four para Android](apps/neural-four-android/README.md) permite testar a leitura da G1X via USB OTG.
+O [APK 0.1.0](release/NeuralFour-0.1.0.apk) consulta a identidade, a memória e o catálogo. A validação no tablet está pendente.
+
 **A instalação geral na G1X FOUR está desativada.** O [teste restrito de um NAM](docs/G1X-FOUR.md#teste-restrito-de-um-nam)
 usa um utilitário separado e aceita apenas um módulo identificado pelo SHA-256.
 Há risco de impedir a inicialização do aparelho. O botão Build effect ainda gera

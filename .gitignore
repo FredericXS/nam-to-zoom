@@ -25,3 +25,9 @@ G1X-read-*/
 *.[Nn][Aa][Mm]
 
 plano-g1x.zip
+
+# Local Android signing artifacts
+*.idsig
+*.p12
+*.jks
+*.keystore
