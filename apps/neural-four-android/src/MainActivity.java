@@ -1,6 +1,12 @@
 package io.github.fredericxs.neuralfour;
 
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.net.Uri;
+import android.provider.OpenableColumns;
+import android.database.Cursor;
+import java.io.*;
+import java.util.zip.*;
 import android.content.*;
 import android.content.res.Configuration;
 import android.graphics.*;
@@ -15,6 +21,10 @@ public final class MainActivity extends Activity {
     static final int BG=0xff101518, PANEL=0xff1b2327, TINT=0xff223934, MINT=0xff83edc3,
         FG=0xfff4f7f8, DIM=0xffb4c1c5, LINE=0xff344147, GOLD=0xffffbf87;
     Four.Result result;
+    Cab cabinet;
+    String wavName="", wavStatus="";
+    boolean writing, preparing, blocked, done;
+    File saved;
     boolean busy,failed,installedOnly;
     String detail="Ligue a pedaleira em modo normal. Use o adaptador OTG e um cabo USB de dados.";
     String report="";
@@ -53,7 +63,11 @@ public final class MainActivity extends Activity {
     void card(LinearLayout v) {
         int pad=dp(22); v.setPadding(pad,pad,pad,pad); v.setBackground(shape(PANEL,20));
     }
-    @Override public void onCreate(Bundle b) {super.onCreate(b); layout();}
+    @Override public void onCreate(Bundle b) {super.onCreate(b);
+        File[] dirs=getNoBackupFilesDir().listFiles((dir,name)->name.startsWith("IR-"));
+        if(dirs!=null) for(File d:dirs)
+            if(new File(d,"N2ZCAB.ZD2").isFile() && (saved==null || saved.lastModified()<d.lastModified())) saved=d;
+        layout();}
     @Override public void onConfigurationChanged(Configuration c) {super.onConfigurationChanged(c); layout();}
     void layout() {
         boolean wide=getResources().getConfiguration().screenWidthDp>=840;
@@ -74,7 +88,7 @@ public final class MainActivity extends Activity {
         add(top,logo,dp(40),dp(40),0,0);
         TextView brand=label(top,"   Neural Four",21,FG,true,0);
         brand.setLayoutParams(new LinearLayout.LayoutParams(0,WRAP_CONTENT,1));
-        TextView badge=label(top,"SÓ LEITURA",11,MINT,true,0);
+        TextView badge=label(top,writing?"GRAVANDO":"IR • TESTE",11,writing?GOLD:MINT,true,0);
         badge.setLayoutParams(new LinearLayout.LayoutParams(WRAP_CONTENT,WRAP_CONTENT));
         badge.setLetterSpacing(.10f); badge.setBackground(shape(TINT,20));
         badge.setPadding(dp(13),dp(8),dp(13),dp(8));
@@ -86,7 +100,7 @@ public final class MainActivity extends Activity {
         add(left,new Pedal(),MATCH_PARENT,dp(122),12,0);
         state=label(left,"",20,FG,true,14);
         hint=label(left,"",15,DIM,false,6);
-        run=button(left,"Consultar pedaleira",true,v->scan());
+        run=button(left,"Consultar pedaleira",true,v->scan(null));
         copy=button(left,"Copiar relatório",false,v->{
             getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("Neural Four",report));
             Toast.makeText(this,"Relatório copiado",Toast.LENGTH_SHORT).show();
@@ -95,10 +109,34 @@ public final class MainActivity extends Activity {
         add(body,new View(this),wide?dp(20):1,wide?1:dp(18),0,0);
         LinearLayout right=add(body,box(1),wide?0:MATCH_PARENT,WRAP_CONTENT,0,wide?1.2f:0);
         card(right);
+        label(right,"IR CAB",23,FG,true,0);
+        label(right,"Gabinete independente  •  WAV mono",15,MINT,true,4);
+        if(!wavStatus.isEmpty()) label(right,wavStatus,15,cabinet!=null?FG:GOLD,false,10);
+        if(!busy && !blocked && (result==null || !result.cab)) {
+            button(right,cabinet==null?"Escolher WAV":"Trocar WAV",false,v->{
+                Intent picker=new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                picker.addCategory(Intent.CATEGORY_OPENABLE);
+                picker.setType("*/*");
+                startActivityForResult(picker,80);
+            });
+            if(cabinet!=null) {
+                if(result==null) label(right,"Consulte a pedaleira para verificar o catálogo.",14,DIM,false,10);
+                else if(result.nam && result.free>=Install.MINIMUM)
+                    button(right,"Revisar instalação do IR",true,v->confirmInstall());
+                else label(right,"Exige NAM VXTB3 e 28.630 bytes livres.",14,GOLD,false,10);
+            }
+        }
+        if(saved!=null && !busy) button(right,"Exportar cópia da instalação",false,v->{
+            Intent export=new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("application/zip");
+            export.addCategory(Intent.CATEGORY_OPENABLE);
+            export.putExtra(Intent.EXTRA_TITLE,saved.getName()+".zip");
+            startActivityForResult(export,81);
+        });
+        add(right,new View(this),MATCH_PARENT,dp(18),0,0);
         label(right,"Catálogo de efeitos",23,FG,true,0);
         stats=label(right,"",16,DIM,false,8);
         catalogue=add(right,box(1),MATCH_PARENT,WRAP_CONTENT,12,0);
-        label(page,"Neural Four  0.1.0     /     Teste local para firmware 2.00",12,DIM,false,18);
+        label(page,"Neural Four  0.2.0     /     Teste local para firmware 2.00",12,DIM,false,18);
         setContentView(scroll); refresh();
     }
     class Pedal extends View {
@@ -141,11 +179,11 @@ public final class MainActivity extends Activity {
     }
     void refresh() {
         boolean ok=result!=null;
-        state.setText(busy?"Consultando…":failed?"Consulta interrompida":ok?"Leitura concluída":"Pronto para conectar");
+        state.setText(blocked?"Mantenha USB e alimentação":writing?"Instalando IR…":preparing?"Preparando WAV…":busy?"Consultando…":failed?"Operação interrompida":done?"IR instalado":ok?"Leitura concluída":"Pronto para conectar");
         state.setTextColor(failed?GOLD:ok?MINT:FG);
         hint.setText(detail);
         run.setText(busy?"Aguarde…":ok?"Atualizar leitura":"Consultar pedaleira");
-        run.setEnabled(!busy); run.setAlpha(busy?.5f:1);
+        run.setEnabled(!busy && !blocked); run.setAlpha(busy || blocked?.5f:1);
         copy.setVisibility(!busy && !report.isEmpty()?View.VISIBLE:View.GONE);
         session.setText(report); session.setVisibility(report.isEmpty()?View.GONE:View.VISIBLE);
         session.setTextIsSelectable(true);
@@ -155,7 +193,7 @@ public final class MainActivity extends Activity {
             label(catalogue,"01     Identificar a Zoom",16,FG,true,10);
             label(catalogue,"02     Consultar a memória",16,FG,true,20);
             label(catalogue,"03     Verificar o catálogo",16,FG,true,20);
-            label(catalogue,"A sessão não altera patches, efeitos ou firmware. Nenhum dado é enviado pela internet.",14,DIM,false,28);
+            label(catalogue,"A consulta e a escolha do WAV são locais. A gravação do IR exige confirmação separada.",14,DIM,false,28);
             return;
         }
         stats.setText(result.installed+" instalados de "+result.effects.size()+" no catálogo");
@@ -187,27 +225,99 @@ public final class MainActivity extends Activity {
             session.setVisibility(View.VISIBLE); session.setText(report); hint.setText(message);
         });
     }
-    void scan() {
-        if(busy) return;
-        busy=true; failed=false; result=null;
-        detail="Mantenha o USB conectado até o fim da leitura.";
-        report="Neural Four 0.1.0 • Android "+Build.VERSION.RELEASE+" • "+Build.MODEL;
+    @Override public void onBackPressed() {
+        if(!busy && !blocked) super.onBackPressed();
+    }
+    @Override protected void onActivityResult(int request,int code,Intent data) {
+        super.onActivityResult(request,code,data);
+        if(code!=RESULT_OK || data==null || data.getData()==null || busy) return;
+        Uri uri=data.getData();
+        if(!"content".equals(uri.getScheme())) return;
+        if(request==81 && saved!=null) {
+            try(ZipOutputStream zip=new ZipOutputStream(getContentResolver().openOutputStream(uri))) {
+                for(String name:new String[]{"FLST_SEQ.ZT2","previsto.bin","N2ZCAB.ZD2"}) {
+                    zip.putNextEntry(new ZipEntry(name));
+                    try(InputStream in=new FileInputStream(new File(saved,name))) {
+                        zip.write(Cab.bytes(in,20000));
+                    }
+                    zip.closeEntry();
+                }
+            } catch(Exception e) {
+                Toast.makeText(this,"Não foi possível exportar a cópia",Toast.LENGTH_LONG).show();
+                return;
+            }
+            Toast.makeText(this,"Cópia exportada",Toast.LENGTH_SHORT).show();
+        }
+        if(request!=80 || blocked) return;
+        busy=true; preparing=true; cabinet=null; wavName="IR selecionado"; wavStatus="Lendo o arquivo…";
+        layout();
+        new Thread(()->{
+            try(Cursor c=getContentResolver().query(uri,new String[]{OpenableColumns.DISPLAY_NAME},null,null,null)) {
+                if(c!=null && c.moveToFirst() && c.getString(0)!=null) wavName=c.getString(0);
+            } catch(Exception ignored) {}
+            try(InputStream in=getContentResolver().openInputStream(uri);
+                InputStream template=getAssets().open("cab.bin")) {
+                Cab ir=new Cab(Cab.bytes(in,10485760),Cab.bytes(template,Cab.LENGTH));
+                runOnUiThread(()->ready(ir,wavName+"\n"+ir.summary));
+            } catch(Exception e) {
+                runOnUiThread(()->ready(null,"WAV recusado • "+e.getMessage()));
+            }
+        },"Four-WAV").start();
+    }
+    void ready(Cab c,String text) {
+        if(isDestroyed()) return;
+        busy=false; preparing=false; cabinet=c; wavStatus=text;
+        layout();
+    }
+    void confirmInstall() {
+        if(busy || blocked || result==null || cabinet==null || result.cab) return;
+        EditText phrase=new EditText(this);
+        phrase.setSingleLine(true);
+        phrase.setHint("INSTALAR IR");
+        AlertDialog dialog=new AlertDialog.Builder(this)
+            .setTitle("Instalação experimental")
+            .setMessage(wavName+"\nIR CAB • 11.479 bytes\n\nGrava o gabinete e substitui o índice de efeitos. "
+                +"Uma falha pode impedir a inicialização, sem recuperação garantida. O áudio do IR ainda não foi validado.\n\n"
+                +"Use alimentação estável, volume baixo e um patch original com AUTO SAVE desligado. "
+                +"Não feche o app nem desconecte o USB.\n\nDigite INSTALAR IR para autorizar.")
+            .setView(phrase).setNegativeButton("Cancelar",null).setPositiveButton("Instalar",null).create();
+        dialog.show();
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+            if(!"INSTALAR IR".equals(phrase.getText().toString().trim())) {
+                phrase.setError("Digite INSTALAR IR ou cancele."); return;
+            }
+            if(busy || blocked || result==null || cabinet==null) return;
+            dialog.dismiss();
+            scan(new Install(cabinet,result.hash,getNoBackupFilesDir()));
+        });
+    }
+    void scan(Install job) {
+        if(busy || blocked) return;
+        busy=true; writing=job!=null; failed=false; done=false; result=null;
+        detail="Mantenha o app aberto e o USB conectado.";
+        report="Neural Four 0.2.0 • Android "+Build.VERSION.RELEASE+" • "+Build.MODEL;
+        if(writing) report+="\nIR CAB • "+cabinet.summary+"\nSHA256 IR "+cabinet.hash;
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         layout();
         new Thread(()->{
             try {
-                Four.Result r=new UsbMidi(getApplicationContext(),this::update).scan();
-                runOnUiThread(()->finishRead(r,r.report()));
+                Four.Result r=new UsbMidi(getApplicationContext(),this::update).scan(job);
+                runOnUiThread(()->finishRead(r,(job==null?"":"IR INSTALADO • VXTB3 intacto\n")+r.report(),job));
             } catch(Exception e) {
                 String what=e.getMessage()==null?e.getClass().getSimpleName():e.getMessage();
-                runOnUiThread(()->finishRead(null,what));
+                String note=job==null?"":!job.started?"Nenhuma gravação iniciada. ":
+                    "Não desligue, não desconecte nem repita. "+
+                    (job.indexStarted?"Houve gravação do índice. ":"O índice foi preservado. ");
+                runOnUiThread(()->finishRead(null,note+what,job));
             }
         },"Four-USB").start();
     }
-    void finishRead(Four.Result r,String message) {
+    void finishRead(Four.Result r,String message,Install job) {
         if(isDestroyed()) return;
-        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        busy=false; result=r; failed=r==null;
+        blocked=job!=null && job.started && r==null;
+        if(!blocked) getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        if(job!=null && job.backup!=null) saved=job.backup;
+        busy=false; writing=false; done=job!=null && r!=null; result=r; failed=r==null;
         report+="\n"+message;
         detail=failed?message:"Firmware 2.00  •  "+Math.round(r.free/1024f)+" KiB livres\nNAM "+(r.nam?"registrado":"ausente")+"  •  IR CAB "+(r.cab?"registrado":"ausente");
         layout();

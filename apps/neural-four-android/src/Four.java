@@ -6,12 +6,16 @@ import java.security.MessageDigest;
 import java.util.*;
 import java.util.zip.CRC32;
 
-/** Only fixed read requests and temporary PC mode are expressible. No patch API. */
+/** Catalogue reader. No write messages are available through Link. */
 final class Four {
     enum Request {
         ID("7e7f0601"), ON("52006e52"), OFF("52006e53"),
         SPACE("52006e60290000000000"),
         OPEN("52006e602002000000000000000000464c53545f5345512e5a543200"),
+        READ_NAM("52006e6020020000000000000000004e325a42414e4b2e5a443200"),
+        READ_CAB("52006e6020020000000000000000004e325a4341422e5a443200"),
+        CHECK_CAB("52006e602500004e325a4341422e5a443200"),
+        CHECK_CAT("52006e60250000464c53545f5345512e5a543200"), CHECK_END("52006e6027"),
         STATUS("52006e600500"), BLOCK("52006e6022142f60000c0004000000"),
         CLOSE("52006e60214000000000"), END("52006e6009");
         private final byte[] data;
@@ -82,11 +86,14 @@ final class Four {
         return (int)free;
     }
     static final int SIZE=8502;
-    private static byte[] readIndex(Link port) throws IOException {
+    static byte[] readIndex(Link port) throws IOException {
+        return readFile(port,Request.OPEN,SIZE);
+    }
+    static byte[] readFile(Link port,Request open,int expected) throws IOException {
         ByteArrayOutputStream data=new ByteArrayOutputStream(SIZE);
         try {
-            port.ask(Request.OPEN);
-            port.ask(Request.OPEN);
+            port.ask(open);
+            port.ask(open);
             for(int i=0;i<=128;i++) {
                 port.ask(Request.STATUS);
                 port.ask(Request.BLOCK);
@@ -94,10 +101,10 @@ final class Four {
                 ensure(Request.STATUS.matches(b) && b.length>=10,"Resposta de leitura curta");
                 int length=b[8]+128*b[9];
                 if (b[4]!=4 || length==0) {
-                    ensure(data.size()==SIZE, "Leitura incompleta • "+data.size()+" bytes");
+                    ensure(data.size()==expected, "Leitura incompleta • "+data.size()+" bytes");
                     return data.toByteArray();
                 }
-                ensure(length>0 && data.size()+length<=SIZE &&
+                ensure(length>0 && data.size()+length<=expected &&
                        b.length>=15+length+(length+6)/7,"Bloco inválido");
                 CRC32 crc=new CRC32();
                 for(int p=10,j=0,mask=0;j<length;j++) {

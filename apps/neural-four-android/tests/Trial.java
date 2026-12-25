@@ -1,0 +1,50 @@
+package io.github.fredericxs.neuralfour;
+import java.io.*;
+import java.nio.file.*;
+import java.util.*;
+
+public class Trial implements Install.Port {
+    private final DataInputStream in=new DataInputStream(System.in);
+    private final DataOutputStream out=new DataOutputStream(System.out);
+    private byte[] send(byte[] b) throws IOException {
+        out.writeInt(b.length);
+        out.write(b);
+        out.flush();
+        int n=in.readInt();
+        if(n<0) throw new IOException("Desconectado");
+        byte[] r=new byte[n]; in.readFully(r); return r;
+    }
+    public byte[] ask(Four.Request q) throws IOException {
+        byte[] b=send(q.wire());
+        if(!q.matches(b)) throw new AssertionError(q);
+        return b;
+    }
+    public byte[] send(Install.Frame frame) throws IOException { return send(frame.wire()); }
+    public static void main(String[] args) throws Exception {
+        Path dir=Paths.get(args[0]);
+        byte[] template=Files.readAllBytes(dir.resolve("cab.bin"));
+        if(!Discovery.candidate(0x1686,"") || !Discovery.candidate(-1,"ZOOM G Series")
+           || Discovery.candidate(-1,"Generic MIDI")) throw new AssertionError();
+        if(args[1].equals("convert")) {
+            for(File f:dir.toFile().listFiles()) {
+                if(!f.getName().endsWith(".wav")) continue;
+                boolean invalid=f.getName().startsWith("bad");
+                try {
+                    Cab c=new Cab(Files.readAllBytes(f.toPath()),template);
+                    if(invalid) throw new AssertionError(f);
+                    Files.write(dir.resolve(f.getName()+".bin"),c.data());
+                } catch(IOException e) { if(!invalid) throw e; }
+            }
+            return;
+        }
+        Cab c=new Cab(Files.readAllBytes(dir.resolve("test.wav")),template);
+        Install job=new Install(c,args[2],dir.toFile());
+        try {
+            Four.Result r=job.run(new Trial(),s->{});
+            if(!args[1].equals("ok") || !r.nam || !r.cab || !job.verified)
+                throw new AssertionError();
+        } catch(IOException e) {
+            if(args[1].equals("ok")) throw e;
+        }
+    }
+}

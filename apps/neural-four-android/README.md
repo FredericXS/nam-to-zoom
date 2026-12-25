@@ -1,42 +1,72 @@
-# Neural Four para Android · 0.1.0
+# Neural Four para Android · 0.2.0
 
-[Baixar o APK de teste](../../release/NeuralFour-0.1.0.apk)
+[Baixar atualização](../../release/NeuralFour-0.2.0.apk) · [Leitor 0.1.0](../../release/NeuralFour-0.1.0.apk)
 
-Primeira consulta por USB OTG, destinada ao Samsung Galaxy Tab S9 FE e à Zoom G1X FOUR
-com firmware 2.00. Requer Android 8 ou superior com USB host e serviço MIDI.
-A compatibilidade física ainda está em teste. Esta versão consulta a pedaleira
-sem instalar ou remover efeitos.
+O leitor 0.1.0 identificou uma G1X FOUR 2.00 pelo MIDI USB no Galaxy Tab S9 FE
+com Android 16 e obteve duas leituras idênticas do índice com os CRCs válidos.
+A versão 0.2.0 mantém o MIDI nativo, espera até seis segundos pela porta e
+consulta a lista de dispositivos MIDI mesmo que a lista USB esteja vazia.
 
-## Primeiro teste
+**A gravação pelo tablet e o áudio do IR ainda não foram testados fisicamente.**
+Uma interrupção ao substituir o índice ou um módulo incompatível pode impedir
+a inicialização da pedaleira. A cópia de segurança não garante recuperação.
 
-1. Baixe o APK no tablet. Use o instalador de pacotes do Android e confira a origem.
-   Se necessário, permita a instalação dessa fonte apenas durante a instalação.
-2. Feche outros apps MIDI. Ligue a G1X em modo normal, de preferência com
-   alimentação própria. Conecte somente essa Zoom ao tablet pelo adaptador OTG
-   e um cabo micro-USB com dados.
-3. Aguarde alguns segundos. Abra **Neural Four** e toque em **Consultar pedaleira**.
-   O serviço MIDI do Android pode abrir a porta sem uma caixa de autorização USB.
-4. Deixe a tela aberta e o cabo conectado até a leitura terminar. Use
-   **Copiar relatório** para copiar o resumo ou o erro ao final.
+## Consulta e preparo local
 
-Se a Zoom não aparecer, verifique se o cabo transmite dados e se o conector OTG
-está no tablet. Se só a interface USB aparecer, aguarde a inicialização e tente
-uma nova consulta com os demais apps MIDI fechados. Não selecione o modo de
-atualização de firmware.
+1. Instale o APK sobre a versão 0.1.0, sem apagar os dados do aplicativo.
+2. Feche outros apps MIDI e alimente a Zoom de forma estável. Deixe apenas uma
+   Zoom conectada ao tablet pelo OTG com cabo de dados. Use o modo normal.
+3. Toque em **Consultar pedaleira**. O app verifica o firmware, o espaço livre e
+   a igualdade de duas leituras de FLST_SEQ.ZT2. O indicador de NAM reconhece
+   a entrada no catálogo. A instalação verifica também o módulo completo.
+4. Toque em **Escolher WAV** para selecionar um IR de gabinete no Android.
+   A conversão local também funciona antes da consulta. Nenhuma dessas etapas
+   grava na pedaleira. O WAV original fica intacto.
 
-## Limites e privacidade
+Use WAV RIFF mono, PCM 16, 24 ou 32 bits ou float 32, até 10 MiB e 500 ms.
+Taxas aceitas de 44,1, 48, 88,2 e 96 kHz. O conversor Java reamostra para
+44,1 kHz com sinc janelada. Os resultados de reamostragem podem diferir do
+SciPy no Windows. O leitor remove até 10 ms de silêncio inicial. O limite é
+de 1.536 coeficientes (34,83 ms). Se a cauda descartada ultrapassar 1% da
+energia, o programa recusa o arquivo. Ele atenua picos da resposta acima
+de ganho unitário e mostra o ajuste antes de gravar.
 
-O app só usa portas USB MIDI 1.0 do Android. Não pede acesso à internet, arquivos,
-microfone ou localização. O relatório inclui modelo do tablet, versão do Android,
-identificadores de produto USB, estado da leitura, totais e SHA-256 do índice.
-Fica em memória até o usuário copiar ou fechar a tela. Não expõe números de série.
+## Teste experimental do IR
 
-O protocolo limitado a nove mensagens fixas usa o pedido de identidade, modo PC
-temporário, espaço livre e duas leituras de FLST_SEQ.ZT2. Verifica cada bloco por
-CRC e exige duas cópias idênticas de 8.502 bytes. Não acessa patches. Os nomes
-exibidos são os nomes de arquivo do catálogo. O indicador NAM reconhece a entrada
-N2ZBANK.ZD2, sem conferir qual captura está dentro do efeito. O indicador IR CAB
-reconhece N2ZCAB.ZD2. Esses indicadores não testam áudio.
+Apenas para a G1X FOUR 2.00 com o NAM VXTB3 do primeiro teste. São necessários
+28.630 bytes livres. Use um patch de fábrica e AUTO SAVE desligado. Silencie
+o amplificador, mantenha o tablet carregado e a alimentação da Zoom estável.
+
+**Revisar instalação do IR** abre a confirmação. Só digite `INSTALAR IR` e
+toque em **Instalar** se aceitar os riscos. Mantenha o app em primeiro plano.
+Não desconecte, bloqueie a tela ou desligue a pedaleira.
+
+O instalador verifica o SHA-256 do VXTB3 e o catálogo consultado. Simula a
+inclusão reversível de uma entrada em CABINET. Confere a disponibilidade do
+nome N2ZCAB.ZD2, salva os índices anterior e previsto e o gabinete no tablet,
+grava o gabinete e confere seus bytes antes de substituir o índice. Confere
+novamente os dois efeitos e o índice ao final. Não grava patches ou firmware.
+Não instala outros NAM, não substitui um IR existente e não oferece remoção.
+
+Se houver falha depois de iniciar a gravação, mantenha alimentação e USB,
+não reinicie e não repita a operação. Copie o relatório completo. Use
+**Exportar cópia da instalação** para preservar o ZIP privado no tablet.
+A desinstalação do app apaga sua cópia interna. Preserve também o plano
+do VXTB3 criado no Windows.
+
+Após a confirmação de instalação, deixe apenas NAM VXTB3 e IR CAB no patch,
+nessa ordem, com os outros slots vazios. Comece com o volume externo baixo.
+O controle Level do IR inicia em 50. Compare o som com o gabinete ligado e
+desligado. Não salve o patch durante o primeiro teste. Se aparecer PROCESS
+OVERFLOW, ocorrer travamento ou ruído forte, silencie a saída e pare o teste.
+
+## Privacidade
+
+Sem permissão de internet ou de leitura geral do armazenamento. A escolha
+de um arquivo usa o seletor do Android. O relatório copiável lista o modelo
+do tablet, a versão do Android, identificadores de produto e interfaces USB,
+totais, estado da leitura e hashes. O aplicativo não lê números de série.
+O APK contém um molde sintético, sem a captura ou o IR pessoal.
 
 ## Compilação e testes
 
@@ -57,3 +87,9 @@ inclui o catálogo no APK. A interface gráfica e o driver USB requerem teste An
 SHA-256 do certificado experimental
 
 `bdafb3e03a1c9534110593f616269cb40ecb3bfa592ed14144e492e63e87233f`
+
+O teste `python tests/trial.py` verifica o conversor com NumPy e SoundFile.
+Adicione o caminho de um plano privado do VXTB3 como argumento para executar
+as transferências com o simulador do SDK de desenvolvimento. O pacote
+G1X-IR.pyz do repositório fornece o molde durante a compilação. A assinatura
+da versão 0.2.0 é a mesma usada em 0.1.0.
