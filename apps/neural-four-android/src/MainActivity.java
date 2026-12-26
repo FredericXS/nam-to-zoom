@@ -65,6 +65,163 @@ public final class MainActivity extends Activity {
     void card(LinearLayout v) {
         int pad=dp(22); v.setPadding(pad,pad,pad,pad); v.setBackground(shape(PANEL,20));
     }
+    private boolean managing;
+    private Rack rack;
+    private Library.Mode mode=Library.Mode.FAST;
+    private String rackNote="";
+    void modes() {
+        Library.Mode[] all=Library.Mode.values();
+        String[] choices=new String[all.length];
+        for(int i=0;i<all.length;i++) choices[i]=all[i].title+"\n"+all[i].description;
+        new AlertDialog.Builder(this).setTitle("Modo de conversão")
+            .setSingleChoiceItems(choices,mode.ordinal(),(dialog,i)->{
+                mode=all[i];
+                getPreferences(0).edit().putString("mode",mode.name()).apply();
+                dialog.dismiss(); layout();
+            }).setNegativeButton("Cancelar",null).show();
+    }
+    void inventory() {
+        if(busy || batch!=null || blocked) return;
+        scan(new Install(new Rack.Job(),getNoBackupFilesDir()));
+    }
+    void option(LinearLayout list,String text,boolean checked,View.OnClickListener action) {
+        CheckBox b=new CheckBox(this);
+        b.setText(text); b.setChecked(checked); b.setTextSize(15); b.setTextColor(checked?MINT:FG);
+        b.setMinHeight(dp(58)); b.setPadding(dp(6),dp(9),dp(6),dp(9));
+        b.setBackground(shape(checked?TINT:BG,12));
+        b.setOnClickListener(action); add(list,b,MATCH_PARENT,WRAP_CONTENT,7,0);
+    }
+    void toggle(Rack.Item it) {
+        try {
+            if(rack.changes.get(it.t)==it) rack.changes.remove(it.t);
+            else rack.select(it);
+            rackNote="";
+        } catch(IOException e) { rackNote=e.getMessage(); }
+        layout();
+    }
+    void panel(LinearLayout page,boolean wide) {
+        LinearLayout body=add(page,box(wide?0:1),MATCH_PARENT,WRAP_CONTENT,18,0);
+        LinearLayout summary=add(body,box(1),wide?0:MATCH_PARENT,WRAP_CONTENT,0,wide?1:0);
+        card(summary);
+        label(summary,"GERENCIADOR   /   USB OTG",12,MINT,true,0).setLetterSpacing(.09f);
+        label(summary,"G1X FOUR",28,FG,true,6);
+        if(rack==null) {
+            add(summary,new Pedal(),MATCH_PARENT,dp(122),14,0);
+            label(summary,"Conecte a Zoom para consultar os NAM e IR personalizados. Esta leitura não altera a pedaleira.",16,DIM,false,14);
+            button(summary,"Ler efeitos da Zoom",true,v->inventory());
+            return;
+        }
+        Four.Result r=rack.info;
+        label(summary,r.installed+" efeitos instalados   •   "+r.effects.size()+" no catálogo",15,DIM,false,4);
+        ProgressBar meter=add(summary,new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal),MATCH_PARENT,dp(14),15,0);
+        meter.setMax(3087950); meter.setProgress(3087950-r.free);
+        label(summary,r.free+" bytes livres",16,FG,true,6);
+        if(!rackNote.isEmpty()) label(summary,rackNote,15,GOLD,true,14);
+        if(!rack.changes.isEmpty()) {
+            label(summary,"Alterações pendentes",19,FG,true,18);
+            label(summary,rack.summary(),15,MINT,false,6);
+            for(Install.Target t:rack.changes.keySet()) if(rack.installed.containsKey(t)) {
+                button(summary,"Conferir uso nos patches",false,v->{
+                    try { scan(new Install(new Rack.Job(rack,true),getNoBackupFilesDir())); }
+                    catch(IOException ex) { rackNote=ex.getMessage(); layout(); }
+                });
+                break;
+            }
+            if(r.free>=rack.minimum()) button(summary,"Revisar alterações",true,v->review());
+            else label(summary,"Precisa de "+rack.minimum()+" bytes livres antes de gravar. Aplique primeiro só as remoções.",15,GOLD,false,8);
+            button(summary,"Limpar seleção",false,v->{rack.changes.clear();rackNote="";layout();});
+        } else button(summary,"Atualizar leitura",false,v->inventory());
+        label(summary,"VXTB3 e efeitos Zoom protegidos",16,FG,true,20);
+        label(summary,"O VXTB3 fornece o código dos novos amplificadores. Veja o catálogo completo em Zoom e IR.",14,DIM,false,6);
+        for(Install.Target t:rack.conflicts) label(summary,t.file+" • posição protegida",13,GOLD,false,8);
+        add(body,new View(this),wide?dp(18):1,wide?1:dp(16),0,0);
+        LinearLayout list=add(body,box(1),wide?0:MATCH_PARENT,WRAP_CONTENT,0,wide?1.2f:0);
+        card(list);
+        label(list,"Remover da Zoom",20,FG,true,0);
+        label(list,rack.installed.isEmpty()?"Nenhum efeito removível.":"Marque apenas os efeitos que deseja retirar. Os patches salvos serão verificados antes da gravação.",14,DIM,false,6);
+        for(Rack.Item it:rack.installed.values())
+            option(list,it.title+"   •   "+it.pages()+" B\n"+it.hash.substring(0,10),rack.changes.containsKey(it.t),v->toggle(it));
+        label(list,"Instalar da biblioteca",20,FG,true,20);
+        java.util.List<Library.Entry> entries=library.entries();
+        if(entries.isEmpty()) label(list,"Importe um arquivo em Capturas.",14,DIM,false,6);
+        for(Library.Entry entry:entries) {
+            Rack.Item pending=null,installed=null;
+            for(Rack.Item it:rack.installed.values()) if(entry.nam.hash.equals(it.weights)) installed=it;
+            for(Rack.Item it:rack.changes.values()) if(entry.nam.hash.equals(it.weights)) pending=it;
+            if(installed!=null) { label(list,installed.title+" • já instalado",14,DIM,false,8); continue; }
+            final Rack.Item item=pending;
+            option(list,(item==null?entry.nam.label:item.title)+"   •   "+entry.profile()+"\n"+entry.source,item!=null,v->{
+                if(item!=null) { toggle(item); return; }
+                try { rack.add(entry.nam); rackNote=""; }
+                catch(IOException e) { rackNote=e.getMessage(); }
+                layout();
+            });
+        }
+        label(list,"Gabinetes",20,FG,true,20);
+        if(!rack.installed.containsKey(Install.Target.CAB) || !rack.installed.containsKey(Install.Target.LITE)) {
+            label(list,"Importe um WAV mono para uma posição livre. Use o Lite com NAM.",14,DIM,false,6);
+            for(Install.Target t:new Install.Target[]{Install.Target.CAB,Install.Target.LITE}) {
+                if(rack.installed.containsKey(t) || rack.conflicts.contains(t)) continue;
+                Rack.Item picked=rack.changes.get(t);
+                if(picked!=null) {
+                    option(list,picked.title+"   •   "+picked.hash.substring(0,10),true,v->toggle(picked));
+                } else button(list,t==Install.Target.LITE?"WAV para IR Lite":"WAV para IR CAB",false,v->{
+                    Intent picker=new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*");
+                    picker.addCategory(Intent.CATEGORY_OPENABLE);
+                    startActivityForResult(picker,t==Install.Target.LITE?85:84);
+                });
+            }
+        } else label(list,"Os dois gabinetes estão instalados.",14,DIM,false,6);
+        if(!rack.copies.isEmpty()) {
+            label(list,"Reinstalar de uma cópia",20,FG,true,20);
+            label(list,"Cópias internas verificadas. O efeito volta à posição original.",14,DIM,false,5);
+            for(Rack.Item it:rack.copies)
+                option(list,it.title+"   •   "+it.hash.substring(0,10),rack.changes.get(it.t)==it,v->toggle(it));
+        }
+    }
+    void importIR(Uri uri,boolean lite) {
+        if(rack==null || blocked) return;
+        busy=true; preparing=true; layout();
+        new Thread(()->{
+            try(InputStream in=getContentResolver().openInputStream(uri);
+                InputStream big=getAssets().open("cab.bin"); InputStream small=getAssets().open("lite.bin")) {
+                byte[] template=Cab.bytes(big,Cab.LENGTH);
+                Cab full=new Cab(Cab.bytes(in,10485760),template);
+                Cab resolved=lite?new Cab(full.data(),template,Cab.bytes(small,Cab.LITE_BYTES)):full;
+                Rack.Item item=rack.cabinet(resolved);
+                runOnUiThread(()->{
+                    if(isDestroyed()) return;
+                    busy=false; preparing=false;
+                    try { rack.select(item); rackNote=resolved.summary; }
+                    catch(IOException e) { rackNote=e.getMessage(); }
+                    layout();
+                });
+            } catch(Exception e) {
+                runOnUiThread(()->{
+                    if(isDestroyed()) return;
+                    busy=false; preparing=false; rackNote="WAV recusado • "+e.getMessage(); layout();
+                });
+            }
+        },"Four-IR").start();
+    }
+    void review() {
+        if(busy || blocked || rack==null || batch!=null) return;
+        final Rack.Job plan;
+        try { plan=new Rack.Job(rack); }
+        catch(IOException e) { rackNote=e.getMessage(); layout(); return; }
+        String consent=plan.removing.isEmpty()?"INSTALAR":"APLICAR";
+        EditText text=new EditText(this); text.setSingleLine(true); text.setHint(consent);
+        AlertDialog d=new AlertDialog.Builder(this).setTitle("Revisar alterações")
+            .setMessage(plan.description+"\n\n"+(plan.removing.isEmpty()?"":"Não use os efeitos a remover no patch atual. ")
+                +"Selecione um patch de fábrica, desligue AUTO SAVE e silencie a saída. "
+                +"Uma interrupção na atualização do catálogo pode impedir a inicialização, sem recuperação garantida. "
+                +"Mantenha o app aberto, o USB e a alimentação conectados.\n\nDigite "+consent+" para confirmar.")
+            .setView(text).setNegativeButton("Cancelar",null).setPositiveButton("Aplicar",null).show();
+        d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+            if(!consent.equals(text.getText().toString().trim())) { text.setError("Digite "+consent); return; }
+            d.dismiss(); scan(new Install(plan,getNoBackupFilesDir()));
+        });
+    }
     private Library library;
     private Library.Entry selected;
     private String exportKey;
@@ -135,7 +292,7 @@ public final class MainActivity extends Activity {
             namStatus="Escolha de uma a oito capturas por vez."; layout(); return;
         }
         select(null); done=false; namStatus=""; device=false;
-        batch=BatchService.start(this,items);
+        batch=BatchService.start(this,items,mode);
         layout(); handler.removeCallbacks(watch); handler.post(watch);
     }
     void rename() {
@@ -178,9 +335,9 @@ public final class MainActivity extends Activity {
             }).show();
     }
     void copyConversion() {
-        String summary="Neural Four 0.5.0 • Android "+Build.VERSION.RELEASE+" • "+Build.MODEL+"\n"+namStatus;
+        String summary="Neural Four 0.6.0 • Android "+Build.VERSION.RELEASE+" • "+Build.MODEL+"\n"+namStatus;
         if(selected!=null) summary+="\n"+selected.nam.label+" • "+selected.rate+" Hz → 44100 Hz\n"
-            +selected.metrics()+"\nSHA256 pesos "+selected.nam.hash;
+            +selected.profile()+" • "+selected.metrics()+"\nSHA256 pesos "+selected.nam.hash;
         getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("Neural Four",summary));
         Toast.makeText(this,"Resultado copiado",Toast.LENGTH_SHORT).show();
     }
@@ -198,20 +355,24 @@ public final class MainActivity extends Activity {
         }
         card(shelf); card(detailBox);
         label(shelf,"Biblioteca  ·  "+items.size(),21,FG,true,0);
-        if(batch==null) button(shelf,"＋  Importar .nam",true,v->pickCaptures());
+        if(batch==null) {
+            if(wide || selected!=null) button(shelf,"Modo • "+mode.title+"  ▾",false,v->modes());
+            label(shelf,"Sinal de "+mode.description,14,DIM,false,6);
+            if(wide || selected!=null) button(shelf,"＋  Importar .nam",true,v->pickCaptures());
+        }
         if(items.isEmpty()) label(shelf,"Suas capturas prontas ficam aqui. Você pode reutilizá-las sem repetir a conversão.",15,DIM,false,16);
         for(Library.Entry e:items) {
             boolean chosen=selected!=null && selected.key.equals(e.key);
             LinearLayout row=add(shelf,box(1),MATCH_PARENT,WRAP_CONTENT,10,0);
             row.setPadding(dp(15),dp(12),dp(15),dp(12)); row.setBackground(shape(chosen?TINT:BG,14));
-            label(row,e.nam.label+(chosen?"     ✓":""),17,chosen?MINT:FG,true,0);
+            label(row,e.nam.label+"   •   "+e.profile()+(chosen?"     ✓":""),17,chosen?MINT:FG,true,0);
             TextView name=label(row,e.source,13,DIM,false,3);
             name.setMaxLines(2); name.setEllipsize(android.text.TextUtils.TruncateAt.END);
             if(batch==null) row.setOnClickListener(v->{select(e); namStatus=""; layout();});
         }
         LinearLayout d=detailBox;
         if(batch!=null) {
-            label(d,"CONVERSÃO LOCAL",12,MINT,true,0).setLetterSpacing(.12f);
+            label(d,"CONVERSÃO LOCAL   /   "+batch.mode.title,12,MINT,true,0).setLetterSpacing(.12f);
             conversionPct=label(d,batch.percent+"%",39,FG,true,14);
             bar=add(d,new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal),MATCH_PARENT,dp(14),8,0);
             bar.setMax(100); bar.setProgress(batch.percent);
@@ -233,11 +394,14 @@ public final class MainActivity extends Activity {
             label(d,"03    Instale via USB OTG",17,MINT,true,20);
             label(d,"Revise o novo AMP antes de gravar. O IR Lite permanece em um bloco separado.",15,DIM,false,4);
             if(!namStatus.isEmpty()) button(d,"Copiar resultado",false,v->copyConversion());
-            if(!wide) button(d,"Escolher arquivo",true,v->pickCaptures());
+            if(!wide) {
+                button(d,"Modo • "+mode.title+"  ▾",false,v->modes());
+                button(d,"Importar .nam",true,v->pickCaptures());
+            }
             return;
         }
         Library.Entry entry=selected;
-        label(d,"AMP     /     COMPACT",12,MINT,true,15).setLetterSpacing(.13f);
+        label(d,"AMP    /    COMPACT    /    "+entry.profile(),12,MINT,true,15).setLetterSpacing(.13f);
         label(d,entry.nam.label,34,FG,true,2);
         label(d,entry.source,14,DIM,false,0);
         LinearLayout actions=add(d,box(0),MATCH_PARENT,WRAP_CONTENT,16,0);
@@ -269,6 +433,7 @@ public final class MainActivity extends Activity {
     }
     @Override public void onCreate(Bundle b) {super.onCreate(b);
         library=new Library(getNoBackupFilesDir());
+        mode=Library.Mode.valueOf(getPreferences(0).getString("mode","FAST"));
         batch=BatchService.current;
         if(b!=null) exportKey=b.getString("export");
         if(batch==null) {
@@ -279,7 +444,7 @@ public final class MainActivity extends Activity {
                 if(!existing.isEmpty()) select(existing.get(0));
             }
         }
-        File[] dirs=getNoBackupFilesDir().listFiles((dir,name)->name.startsWith("IR-") || name.startsWith("NAM-"));
+        File[] dirs=getNoBackupFilesDir().listFiles((dir,name)->name.startsWith("IR-") || name.startsWith("NAM-") || name.startsWith("FX-"));
         if(dirs!=null) for(File d:dirs)
             if(Install.backupTarget(d)!=null && (saved==null || saved.lastModified()<d.lastModified())) saved=d;
         layout();}
@@ -303,19 +468,24 @@ public final class MainActivity extends Activity {
         add(top,logo,dp(40),dp(40),0,0);
         TextView brand=label(top,"   Neural Four",21,FG,true,0);
         brand.setLayoutParams(new LinearLayout.LayoutParams(0,WRAP_CONTENT,1));
-        TextView badge=label(top,writing?"GRAVANDO":batch!=null?"CONVERTENDO":result!=null?"G1X FOUR  •  USB":"0.5.0",11,writing?GOLD:MINT,true,0);
+        TextView badge=label(top,writing?"GRAVANDO":batch!=null?"CONVERTENDO":result!=null?"G1X FOUR  •  USB":"0.6.0",11,writing?GOLD:MINT,true,0);
         badge.setLayoutParams(new LinearLayout.LayoutParams(WRAP_CONTENT,WRAP_CONTENT));
         badge.setLetterSpacing(.10f); badge.setBackground(shape(TINT,20));
         badge.setPadding(dp(13),dp(8),dp(13),dp(8));
         if(!busy && !blocked && batch==null) {
             LinearLayout tabs=add(page,box(0),MATCH_PARENT,WRAP_CONTENT,18,0);
-            tab(tabs,"Capturas",!device,v->{device=false; layout();});
+            tab(tabs,"Capturas",!device && !managing,v->{managing=false; device=false; layout();});
+            add(tabs,new View(this),dp(8),1,0,0);
+            tab(tabs,"Efeitos",managing,v->{managing=true; device=false; layout();});
             add(tabs,new View(this),dp(10),1,0,0);
-            tab(tabs,"Zoom e IR",device,v->{device=true; layout();});
+            tab(tabs,"Zoom e IR",device,v->{managing=false; device=true; layout();});
+        }
+        if(managing && !busy && !blocked && batch==null) {
+            panel(page,wide); setContentView(scroll); return;
         }
         if(!device && !busy && !blocked) {
             studio(page,wide);
-            label(page,"Neural Four  0.5.0     /     NAM Core  •  G1X FOUR 2.00",12,DIM,false,18);
+            label(page,"Neural Four  0.6.0     /     NAM Core  •  G1X FOUR 2.00",12,DIM,false,18);
             setContentView(scroll); return;
         }
         LinearLayout body=add(page,box(wide?0:1),MATCH_PARENT,WRAP_CONTENT,20,0);
@@ -372,7 +542,7 @@ public final class MainActivity extends Activity {
         label(right,"Catálogo de efeitos",23,FG,true,0);
         stats=label(right,"",16,DIM,false,8);
         catalogue=add(right,box(1),MATCH_PARENT,WRAP_CONTENT,12,0);
-        label(page,"Neural Four  0.5.0     /     Teste local para firmware 2.00",12,DIM,false,18);
+        label(page,"Neural Four  0.6.0     /     Teste local para firmware 2.00",12,DIM,false,18);
         setContentView(scroll); refresh();
     }
     class Pedal extends View {
@@ -415,7 +585,7 @@ public final class MainActivity extends Activity {
     }
     void refresh() {
         boolean ok=result!=null;
-        state.setText(blocked?"Mantenha USB e alimentação":writing?"Instalando efeito…":preparing?"Preparando arquivo…":busy?"Consultando…":failed?"Operação interrompida":done?"Efeito instalado":ok?"Leitura concluída":"Pronto para conectar");
+        state.setText(blocked?"Mantenha USB e alimentação":writing?"Aplicando alterações…":preparing?"Preparando arquivo…":busy?"Consultando…":failed?"Operação interrompida":done?"Alterações conferidas":ok?"Leitura concluída":"Pronto para conectar");
         state.setTextColor(failed?GOLD:ok?MINT:FG);
         hint.setText(detail);
         run.setText(busy?"Aguarde…":ok?"Atualizar leitura":"Consultar pedaleira");
@@ -464,7 +634,7 @@ public final class MainActivity extends Activity {
     @Override public void onBackPressed() {
         if(batch!=null) { moveTaskToBack(true); return; }
         if(!busy && !blocked) {
-            if(device) {device=false; layout();} else super.onBackPressed();
+            if(device || managing) {managing=false; device=false; layout();} else super.onBackPressed();
         }
     }
     @Override protected void onActivityResult(int request,int code,Intent data) {
@@ -474,11 +644,15 @@ public final class MainActivity extends Activity {
         if(data.getData()==null) return;
         Uri uri=data.getData();
         if(!"content".equals(uri.getScheme())) return;
+        if((request==84 || request==85) && !blocked) { importIR(uri,request==85); return; }
         if(request==83 && exportKey!=null) { writeExport(uri); return; }
         if(request==81 && saved!=null) {
             try(ZipOutputStream zip=new ZipOutputStream(getContentResolver().openOutputStream(uri))) {
-                String target=Install.backupTarget(saved);
-                for(String name:new String[]{"FLST_SEQ.ZT2","previsto.bin",target}) {
+                java.util.ArrayList<String> names=new java.util.ArrayList<>();
+                names.add("FLST_SEQ.ZT2"); names.add("previsto.bin");
+                for(Install.Target t:Install.Target.values())
+                    if(t!=Install.Target.INDEX && new File(saved,t.file).isFile()) names.add(t.file);
+                for(String name:names) {
                     zip.putNextEntry(new ZipEntry(name));
                     try(InputStream in=new FileInputStream(new File(saved,name))) {
                         zip.write(Cab.bytes(in,20000));
@@ -562,14 +736,14 @@ public final class MainActivity extends Activity {
     }
     void scan(Install job) {
         if(busy || blocked || batch!=null) return;
-        device=true;
+        device=true; managing=false; rack=null; rackNote="";
         if(job==null && cabinet!=null && cabinet.lite()) {
             cabinet=null; wavStatus=""; wavName="";
         }
-        busy=true; writing=job!=null; failed=false; done=false; result=null;
+        busy=true; writing=job!=null && (job.manager==null || !job.manager.query()); failed=false; done=false; result=null;
         detail="Mantenha o app aberto e o USB conectado.";
-        report="Neural Four 0.5.0 • Android "+Build.VERSION.RELEASE+" • "+Build.MODEL;
-        if(writing) report+="\n"+job.info();
+        report="Neural Four 0.6.0 • Android "+Build.VERSION.RELEASE+" • "+Build.MODEL;
+        if(job!=null) report+="\n"+(job.manager==null?job.info():job.manager.description);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         layout();
         new Thread(()->{
@@ -588,7 +762,7 @@ public final class MainActivity extends Activity {
                         wavName="Origem • IR CAB instalado";
                         wavStatus=prepared==null?"":prepared.summary;
                     }
-                    String status=job==null?"":job.slot>0?"NAM INSTALADO • "+job.title()+" • módulos anteriores conferidos\n":cabinet.lite()?"IR LITE INSTALADO • VXTB3 e IR CAB intactos\n":
+                    String status=job==null?"":job.manager!=null?(job.manager.query()?"":"ALTERAÇÕES CONFERIDAS • VXTB3 preservado\n"):job.slot>0?"NAM INSTALADO • "+job.title()+" • módulos anteriores conferidos\n":cabinet.lite()?"IR LITE INSTALADO • VXTB3 e IR CAB intactos\n":
                         "IR INSTALADO • VXTB3 intacto\n";
                     finishRead(r,status+r.report()+(prepared==null?"":"\nIR Lite preparado • "+prepared.summary),job);
                 });
@@ -606,7 +780,13 @@ public final class MainActivity extends Activity {
         blocked=job!=null && job.started && r==null;
         if(!blocked) getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if(job!=null && job.backup!=null) saved=job.backup;
-        busy=false; writing=false; done=job!=null && r!=null; result=r; failed=r==null;
+        busy=false; writing=false; done=job!=null && r!=null && (job.manager==null || !job.manager.query()); result=r; failed=r==null;
+        if(job!=null && job.manager!=null && r!=null) {
+            rack=job.manager.result; device=false; managing=true;
+            rackNote=done?"Alterações conferidas • VXTB3 preservado":
+                job.manager.preview?"50 patches verificados • sem referência aos efeitos marcados. Nada gravado.":"";
+            if(done) { cabinet=null; wavStatus=""; }
+        }
         if(done && job.slot>0) {
             namStatus=job.title()+" instalado. Use um NAM por patch.";
             select(null);

@@ -20,8 +20,44 @@ public class Trial implements Install.Port {
         return b;
     }
     public byte[] send(Install.Frame frame) throws IOException { return send(frame.wire()); }
+    private static void manage(Path dir,String mode) throws Exception {
+        Trial port=new Trial();
+        Rack.Job scan=new Rack.Job();
+        boolean ok=mode.equals("preview") || mode.equals("remove") || mode.equals("restore") || mode.equals("mixed") || mode.equals("add");
+        try {
+            new Install(scan,dir.toFile()).run(port,s->{});
+            Rack list=scan.result;
+            if(mode.equals("restore")) {
+                for(Rack.Item item:list.copies) if(item.t==Install.Target.A2 || item.weights==null) list.select(item);
+                if(list.changes.size()!=3) throw new AssertionError(list.changes.size());
+            } else if(mode.equals("add") || mode.equals("occupied")) {
+                list.add(new Nam(Files.readAllBytes(dir.resolve("weights.bin")),"TEST"));
+            } else {
+                if(mode.equals("mixed")) {
+                    list.select(list.installed.get(Install.Target.CAB));
+                    byte[] weights=Files.readAllBytes(dir.resolve("weights.bin")); weights[0]^=1;
+                    list.add(new Nam(weights,"NEXT"));
+                } else for(Rack.Item item:list.installed.values()) list.select(item);
+            }
+            Rack.Job action=new Rack.Job(list,mode.equals("preview"));
+            Install job=new Install(action,dir.toFile());
+            job.run(port,s->{});
+            if(mode.equals("preview")) {
+                if(job.started || action.result!=list || job.backup!=null) throw new AssertionError(mode);
+                return;
+            }
+            if(!ok || !job.verified || action.result==null || job.backup==null) throw new AssertionError(mode);
+            for(Install.Target t:list.changes.keySet()) {
+                if(!new File(job.backup,t.file).isFile()) throw new AssertionError(t);
+            }
+        } catch(IOException e) {
+            if(ok) throw e;
+            System.err.println(mode+" • "+e.getMessage());
+        }
+    }
     public static void main(String[] args) throws Exception {
         Path dir=Paths.get(args[0]);
+        if(args[1].equals("manager")) { manage(dir,args[2]); return; }
         byte[] template=Files.readAllBytes(dir.resolve("cab.bin"));
         if(!Discovery.candidate(0x1686,"") || !Discovery.candidate(-1,"ZOOM G Series")
            || Discovery.candidate(-1,"Generic MIDI")) throw new AssertionError();

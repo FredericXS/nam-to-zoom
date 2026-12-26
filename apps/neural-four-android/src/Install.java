@@ -9,7 +9,7 @@ import java.util.zip.CRC32;
 import static io.github.fredericxs.neuralfour.Four.*;
 import static io.github.fredericxs.neuralfour.Four.Request.*;
 
-/** Only append an independent effect, after checking its name and ID. */
+/** Shared FOUR file session for the installer and the custom effect manager. */
 final class Install {
     static final int AMP_MIN=36810;
     private final Nam amp;
@@ -36,15 +36,21 @@ final class Install {
     interface Port extends Link { byte[] send(Frame frame) throws IOException; }
     static final class Frame {
         private final byte[] data;
-        private Frame(byte[] payload) {
+        final Request reply;
+        private Frame(byte[] payload) { this(payload,STATUS); }
+        private Frame(byte[] payload,Request reply) {
+            this.reply=reply;
             data=new byte[payload.length+5];
             data[0]=(byte)240; data[1]=82; data[3]=110;
             System.arraycopy(payload,0,data,4,payload.length);
             data[data.length-1]=(byte)247;
         }
+        static Frame patch(int bank,int program) {
+            return new Frame(new byte[]{70,0,0,(byte)bank,0,(byte)program,0},PATCH_READ);
+        }
         byte[] wire() { return data.clone(); }
     }
-    private enum Target {
+    enum Target {
         CAB("N2ZCAB.ZD2",0x05001787,READ_CAB,CHECK_CAB,Cab.LENGTH),
         LITE("N2ZLIT.ZD2",0x05001887,READ_LITE,CHECK_LITE,Cab.LITE_BYTES),
         A2("N2ZAM2.ZD2",0x04001987,READ_A2,CHECK_A2,Nam.LENGTH),
@@ -126,17 +132,17 @@ final class Install {
     Install(Nam amp,int slot,String expected,File root) {
         this.amp=amp; this.slot=slot; this.expected=expected; this.root=root; cab=null;
     }
-    private void save(File dir,String name,byte[] bytes) throws IOException {
+    static void save(File dir,String name,byte[] bytes) throws IOException {
         File file=new File(dir,name);
         try(FileOutputStream out=new FileOutputStream(file)) {
             out.write(bytes); out.getFD().sync();
         }
         ensure(Arrays.equals(bytes,Files.readAllBytes(file.toPath())),"Falha na cópia local");
     }
-    private static void close(Link p) throws IOException {
+    static void close(Link p) throws IOException {
         try { p.ask(CLOSE); } finally { p.ask(END); }
     }
-    private static long status(Link p,Request check,Progress log) throws IOException {
+    static long status(Link p,Request check,Progress log) throws IOException {
         String which=check==CHECK_REF?"Referência":null;
         for(Target t:Target.values()) if(check==t.check) which=t.file;
         ensure(which!=null,"Consulta inválida");
@@ -155,16 +161,16 @@ final class Install {
             try { p.ask(CHECK_END); } finally { close(p); }
         }
     }
-    private long checkVacant(Link p,Progress log) throws IOException {
+    static long checkVacant(Link p,Target t,Progress log) throws IOException {
         // Require a positive control and an independent negative control.
         // A generic nonzero error from checking the cabinet alone is insufficient.
         ensure(status(p,CHECK_CAT,log)==0,"Índice não localizado");
         long missing=status(p,CHECK_REF,log);
         ensure(missing!=0,"Referência de ausência inconclusiva");
-        long cab=status(p,target().check,log);
-        ensure(cab!=0,target().file+" já existe. Arquivo preservado.");
+        long cab=status(p,t.check,log);
+        ensure(cab!=0,t.file+" já existe. Arquivo preservado.");
         ensure(cab==missing,"Código de presença diferente da referência");
-        ensure(status(p,CHECK_CAT,log)==0 && status(p,target().check,log)==missing,
+        ensure(status(p,CHECK_CAT,log)==0 && status(p,t.check,log)==missing,
                "Presença inconsistente. Arquivos preservados.");
         return missing;
     }
@@ -188,7 +194,7 @@ final class Install {
         }
         return state;
     }
-    private static void write(Port p,Target t,byte[] bytes) throws IOException {
+    static void write(Port p,Target t,byte[] bytes) throws IOException {
         try {
             p.send(t.open(true));
             p.send(t.open(false));
@@ -199,11 +205,32 @@ final class Install {
             }
         } finally { close(p); }
     }
+    Rack.Job manager;
+    Install(Rack.Job job,File root) {
+        manager=job; this.root=root; amp=null; slot=0; cab=null; expected=null;
+    }
+    void commitIndex(Port port,Progress log,byte[] next) throws IOException {
+        started=true;
+        indexStarted=true;
+        for(int attempt=1;;attempt++) {
+            try {
+                write(port,Target.INDEX,next);
+                ensure(Arrays.equals(next,readIndex(port)),"Catálogo divergente");
+                return;
+            } catch(IOException e) {
+                if(attempt==3) throw e;
+                close(port);
+                ensure(space(port.ask(SPACE))>=16360,"Sem margem para a nova tentativa");
+                log.note("Repetindo verificação do índice • "+(attempt+1));
+            }
+        }
+    }
     Result run(Port port,Progress log) throws IOException {
         ensure(!started,"Sessão já usada");
         identify(port);
         try {
             port.ask(ON);
+            if(manager!=null) return manager.run(this,port,root,log);
             log.note("Conferindo catálogo e VXTB3");
             byte[] old=readIndex(port);
             ensure(Cab.sha(old).equals(expected) && Arrays.equals(old,readIndex(port)),
@@ -214,7 +241,7 @@ final class Install {
             Result before=parse(old);
             byte[] module=amp==null?cab.data():amp.build(vx,slot,target().id);
             Map<Target,String> keep=preserved(port,before);
-            long absent=checkVacant(port,log);
+            long absent=checkVacant(port,target(),log);
             ensure(module.length==target().length && (amp!=null || Cab.sha(module).equals(cab.hash)),"Módulo alterado");
             File dir=Files.createTempDirectory(root.toPath(),amp==null?"IR-":"NAM-").toFile();
             save(dir,Target.INDEX.file,old);
@@ -232,20 +259,7 @@ final class Install {
             ensure(Arrays.equals(old,readIndex(port)) && space(port.ask(SPACE))>=16360,
                    "Índice ou espaço alterado");
             log.note("Módulo conferido • atualizando catálogo");
-            indexStarted=true;
-            for(int attempt=1;;attempt++) {
-                try {
-                    write(port,Target.INDEX,next);
-                    ensure(Arrays.equals(next,readIndex(port)),"Catálogo divergente");
-                    break;
-                } catch(IOException e) {
-                    if(attempt==3) throw e;
-                    // Do not start another replacement if the connection is gone.
-                    close(port);
-                    ensure(space(port.ask(SPACE))>=16360,"Sem margem para a nova tentativa");
-                    log.note("Repetindo verificação do índice • "+(attempt+1));
-                }
-            }
+            commitIndex(port,log,next);
             confirmNam(port);
             ensure(Arrays.equals(module,readFile(port,target().read,module.length)),"Falha na releitura do módulo");
             ensure(keep.equals(preserved(port,before)),"Um módulo anterior mudou");

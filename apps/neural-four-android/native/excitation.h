@@ -7,17 +7,17 @@
 namespace nf {
 // Locally generated system identification signal. No recordings or user IRs.
 // Varied crest factors, levels and decay rates exercise the amplifier's gain curve.
-inline std::vector<float> excitation() {
+inline std::vector<float> excitation(int seconds) {
     constexpr int rate=44100;
     constexpr double tau=6.283185307179586;
-    std::vector<float> x(54*rate);
+    std::vector<float> x(seconds*rate);
     uint32_t state=82431;
     auto unit=[&](){
         state^=state<<13; state^=state>>17; state^=state<<5;
         return (state>>8)*(1.0/16777216);
     };
     for(int section=0;section<2;section++) {
-        int start=(section?45*rate:0)+rate/50, end=(section?54*rate:44*rate);
+        int start=(section?(seconds-9)*rate:0)+rate/50, end=((section?seconds:seconds-10)*rate);
         if(section) state=319477;
         for(int t=start;t<end;) {
             const double f=46.0*std::pow(8.0,unit());

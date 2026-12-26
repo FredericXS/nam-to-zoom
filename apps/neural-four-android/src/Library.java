@@ -8,8 +8,19 @@ import java.util.*;
 import org.json.*;
 import static io.github.fredericxs.neuralfour.Four.ensure;
 
-/** One atomic file per original. Only this app can write the library. */
+/** One atomic file per original and training mode. Only this app can write the library. */
 final class Library {
+    enum Mode {
+        FAST("Rápido","54 s • 20 mil ajustes"),
+        BALANCED("Equilibrado","96 s • 40 mil ajustes"),
+        HIGH("Alta fidelidade","190 s • 80 mil ajustes");
+        final String title,description;
+        Mode(String title,String description) { this.title=title; this.description=description; }
+        String key(String sourceHash) throws IOException {
+            // Preserve the 0.5.0 cache verbatim for fast conversions.
+            return this==FAST?sourceHash:Cab.sha((name()+"/v1/"+sourceHash).getBytes(StandardCharsets.US_ASCII));
+        }
+    }
     final File dir;
     Library(File root) {
         dir=new File(root,"compact-v1");
@@ -19,19 +30,21 @@ final class Library {
         final String key,source;
         final Nam nam;
         final int rate;
+        final Mode mode;
         final double esr,cor;
-        Entry(String key,String source,Nam nam,int rate,double esr,double cor) throws IOException {
+        Entry(String key,String source,Nam nam,int rate,double esr,double cor,Mode mode) throws IOException {
             ensure(key.matches("[0-9a-f]{64}") && (rate==48000 || rate==44100),"Dados da captura inválidos");
             ensure((esr==-1 && cor==-1 && rate==44100) ||
                    (esr>=0 && esr<=.05 && cor>=.95 && cor<=1),"Conversão fora do limite");
-            this.key=key; this.source=source; this.nam=nam; this.rate=rate; this.esr=esr; this.cor=cor;
+            this.mode=mode; this.key=key; this.source=source; this.nam=nam; this.rate=rate; this.esr=esr; this.cor=cor;
         }
+        String profile() { return esr<0?"Direto":mode.title; }
         String metrics() {
             return esr<0?"Compact original  •  44,1 kHz":
                 String.format(new Locale("pt","BR"),"ESR %.2f%%   •   Correlação %.4f",esr*100,cor);
         }
         Entry rename(String label) throws IOException {
-            return new Entry(key,source,new Nam(nam.values(),label),rate,esr,cor);
+            return new Entry(key,source,new Nam(nam.values(),label),rate,esr,cor,mode);
         }
         byte[] export() throws JSONException {
             JSONObject l=new JSONObject().put("input_size",1).put("condition_size",1)
@@ -75,8 +88,11 @@ final class Library {
             String name=in.readUTF(), label=in.readUTF();
             int hz=in.readInt(); double e=in.readDouble(),c=in.readDouble();
             byte[] values=new byte[Nam.BYTES]; in.readFully(values);
+            int code=in.read();
+            ensure(code<Mode.values().length,"Modo inválido");
+            Mode mode=code==-1?Mode.FAST:Mode.values()[code];
             ensure(in.read()==-1,"Dados extras");
-            return new Entry(key,name,new Nam(values,label),hz,e,c);
+            return new Entry(key,name,new Nam(values,label),hz,e,c,mode);
         }
     }
     List<Entry> entries() {
@@ -97,6 +113,7 @@ final class Library {
             out.writeUTF(entry.key); out.writeUTF(entry.source); out.writeUTF(entry.nam.label);
             out.writeInt(entry.rate); out.writeDouble(entry.esr); out.writeDouble(entry.cor);
             out.write(entry.nam.values());
+            if(entry.mode!=Mode.FAST) out.writeByte(entry.mode.ordinal());
         }
         byte[] bytes=buffer.toByteArray();
         File tmp=File.createTempFile("new-",".tmp",dir);

@@ -139,6 +139,24 @@ final class Cab {
             "512 amostras • 11,61 ms\nEnergia preservada antes do ajuste %.2f%% • %.2f dB\nO corte pode mudar o timbre.",
             100*kept/all,20*Math.log10(gain));
     }
+    static void verify(byte[] raw,boolean lite) throws IOException {
+        int length=lite?LITE_BYTES:LENGTH, offset=lite?3078:3086, count=lite?SHORT:TAPS;
+        ensure(raw.length==length,"Tamanho de gabinete inválido");
+        byte[] fixed=raw.clone();
+        checksum(fixed);
+        ensure(Arrays.equals(raw,fixed),"CRC de gabinete inválido");
+        Arrays.fill(fixed,offset,offset+4*count,(byte)0);
+        checksum(fixed);
+        ensure(sha(fixed).equals(lite?LITE_TEMPLATE:TEMPLATE),"Código de gabinete desconhecido");
+        ByteBuffer data=ByteBuffer.wrap(raw).order(ByteOrder.LITTLE_ENDIAN);
+        double[] taps=new double[count];
+        for(int i=0;i<count;i++) {
+            taps[i]=data.getFloat(offset+i*4);
+            ensure(Math.abs(taps[i])<=1.00001,"Coeficiente inválido");
+        }
+        double peak=maxResponse(taps);
+        ensure(peak>1e-9 && peak<1.0001,"Ganho de gabinete inválido");
+    }
     private static void checksum(byte[] raw) {
         CRC32 crc=new CRC32();
         crc.update(raw,12,raw.length-28);

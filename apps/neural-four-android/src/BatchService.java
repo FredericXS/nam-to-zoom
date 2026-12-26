@@ -14,6 +14,7 @@ import java.util.*;
 public final class BatchService extends Service {
     static final class Batch {
         final ArrayList<Uri> items;
+        final Library.Mode mode;
         final long startTime=SystemClock.elapsedRealtime();
         String elapsed() {
             long seconds=(SystemClock.elapsedRealtime()-startTime)/1000;
@@ -22,12 +23,12 @@ public final class BatchService extends Service {
         volatile boolean cancel,finished;
         volatile String filename="",stage="Iniciando",last="",summary="";
         volatile int index,percent;
-        Batch(ArrayList<Uri> items) { this.items=items; }
+        Batch(ArrayList<Uri> items,Library.Mode mode) { this.items=items; this.mode=mode; }
     }
     static volatile Batch current;
-    static Batch start(Context app,ArrayList<Uri> uris) {
+    static Batch start(Context app,ArrayList<Uri> uris,Library.Mode mode) {
         if(current!=null && !current.finished) return current;
-        Batch b=new Batch(uris);
+        Batch b=new Batch(uris,mode);
         current=b;
         try { app.startForegroundService(new Intent(app,BatchService.class)); }
         catch(RuntimeException e) {
@@ -93,7 +94,7 @@ public final class BatchService extends Service {
             File[] stale=tmp.listFiles((d,n)->n.startsWith("nf-") && n.endsWith(".nam"));
             if(stale!=null) for(File file:stale) file.delete();
             Library library=new Library(getNoBackupFilesDir());
-            Converter converter=new Converter(library,tmp,(stage,pct)->{
+            Converter converter=new Converter(library,tmp,b.mode,(stage,pct)->{
                 b.stage=stage; b.percent=pct;
                 long now=SystemClock.elapsedRealtime();
                 if(now-lastNotify>3000 && !b.cancel) {

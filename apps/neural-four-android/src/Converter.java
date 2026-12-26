@@ -12,10 +12,15 @@ final class Converter {
     private final Listener listener;
     private final Library library;
     private final File temp;
+    private final Library.Mode mode;
     Converter(Library library,File temp,Listener listener) {
+        this(library,temp,Library.Mode.FAST,listener);
+    }
+    Converter(Library library,File temp,Library.Mode mode,Listener listener) {
+        this.mode=mode;
         this.library=library; this.temp=temp; this.listener=listener;
     }
-    private native double[] distill(String file,int hz,byte[] output) throws IOException;
+    private native double[] distill(String file,int hz,int profile,byte[] output) throws IOException;
     private boolean progress(int phase,int percent,float loss) {
         String[] steps={"Gerando sinal de teste","Processando o NAM original","Treinando o Compact","Conferindo o áudio"};
         int[] start={2,3,25,97,100};
@@ -27,7 +32,8 @@ final class Converter {
     Library.Entry prepare(byte[] b,String filename) throws IOException {
         note("Lendo a captura",0);
         ensure(b.length>0 && b.length<=8388608,"Arquivo vazio ou maior que 8 MiB");
-        String key=Cab.sha(b);
+        String sourceHash=Cab.sha(b);
+        String key=mode.key(sourceHash);
         String name=filename.replaceAll("[\\p{Cntrl}\\p{Cf}]","").trim();
         if(name.length()>120) name=name.substring(0,120);
         Library.Entry saved;
@@ -54,6 +60,11 @@ final class Converter {
                 throw new IOException("Arquivo NAM inválido");
             }
         }
+        if(nam!=null && mode!=Library.Mode.FAST) {
+            key=sourceHash;
+            try { saved=library.fetch(key); } catch(IOException invalid) { saved=null; }
+            if(saved!=null && saved.esr<0) { note("Já está na biblioteca",100); return saved; }
+        }
         if(nam==null) {
             note("Preparando o modelo",1);
             byte[] output=new byte[Nam.BYTES];
@@ -61,7 +72,7 @@ final class Converter {
             try {
                 try(FileOutputStream stream=new FileOutputStream(file)) { stream.write(b); }
                 System.loadLibrary("neuralfour");
-                double[] stats=distill(file.getAbsolutePath(),hz,output);
+                double[] stats=distill(file.getAbsolutePath(),hz,mode.ordinal(),output);
                 ensure(stats!=null && stats.length==2,"Conversão incompleta");
                 esr=stats[0]; cor=stats[1];
             } catch(LinkageError unavailable) { throw new IOException("Motor de conversão indisponível neste aparelho"); }
@@ -71,7 +82,7 @@ final class Converter {
             String label=name.replaceFirst("(?i)\\.nam$","").toUpperCase(Locale.ROOT).replaceAll("[^A-Z0-9]","");
             nam=new Nam(output,label.isEmpty()?"AMP":label.substring(0,Math.min(5,label.length())));
         }
-        Library.Entry entry=new Library.Entry(key,name,nam,hz,esr,cor);
+        Library.Entry entry=new Library.Entry(key,name,nam,hz,esr,cor,esr<0?Library.Mode.FAST:mode);
         note("Salvando na biblioteca",100);
         library.save(entry);
         return entry;

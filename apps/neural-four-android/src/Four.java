@@ -12,6 +12,7 @@ final class Four {
         ID("7e7f0601"), ON("52006e52"), OFF("52006e53"),
         SPACE("52006e60290000000000"),
         OPEN("52006e602002000000000000000000464c53545f5345512e5a543200"),
+        PATCH_INFO("52006e44"), PATCH_READ("52006e46000000000000"),
         READ_NAM("52006e6020020000000000000000004e325a42414e4b2e5a443200"),
         READ_A2("52006e6020020000000000000000004e325a414d322e5a443200"), CHECK_A2("52006e602500004e325a414d322e5a443200"),
         READ_A3("52006e6020020000000000000000004e325a414d332e5a443200"), CHECK_A3("52006e602500004e325a414d332e5a443200"),
@@ -38,6 +39,8 @@ final class Four {
         boolean matches(byte[] b) {
             if (this == ID) return prefix(b,126) && b.length>=5 && b[2]==6 && b[3]==2 && b[4]==82;
             if (this == ON || this == OFF) return prefix(b,82,0,110);
+            if (this == PATCH_INFO) return prefix(b,82,0,110,67);
+            if (this == PATCH_READ) return prefix(b,82,0,110,69);
             if (this == SPACE) return prefix(b,82,0,110,96,4,41);
             return prefix(b,82,0,110,96);
         }

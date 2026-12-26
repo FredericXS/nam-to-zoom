@@ -11,8 +11,9 @@ religar. Esse resultado vale para o módulo específico do teste.
 
 ## Biblioteca e conversão no Android
 
-O [Neural Four 0.5.0](../apps/neural-four-android/README.md) prepara originais
-no tablet, valida o Compact e permite instalar novos AMPs ao lado do VXTB3.
+O [Neural Four 0.6.0](../apps/neural-four-android/README.md) prepara originais
+no tablet em três modos e valida o Compact. O gerenciador instala e remove
+AMPs adicionais e IRs personalizados, preservando o VXTB3 e os efeitos de fábrica.
 O procedimento abaixo continua restrito ao primeiro NAM no Windows.
 
 ## Teste restrito de um NAM

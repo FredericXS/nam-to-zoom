@@ -81,9 +81,9 @@ std::array<double,2> score(const Signal& x,const Signal& y,const Weights& w) {
 
 extern "C" JNIEXPORT jdoubleArray JNICALL
 Java_io_github_fredericxs_neuralfour_Converter_distill(JNIEnv* env,jobject self,jstring file,
-                                                       jint hz,jbyteArray result) {
+                                                       jint hz,jint mode,jbyteArray result) {
     try {
-        if((hz!=44100 && hz!=48000) || !file || !result || env->GetArrayLength(result)!=PAIR_WEIGHTS*4)
+        if(mode<0 || mode>2 || (hz!=44100 && hz!=48000) || !file || !result || env->GetArrayLength(result)!=PAIR_WEIGHTS*4)
             throw std::runtime_error("Entrada incompatível");
         auto type=env->GetObjectClass(self);
         auto progress=env->GetMethodID(type,"progress","(IIF)Z");
@@ -97,7 +97,10 @@ Java_io_github_fredericxs_neuralfour_Converter_distill(JNIEnv* env,jobject self,
         std::string path(name);
         env->ReleaseStringUTFChars(file,name);
         report(0,0);
-        Signal x=excitation(), y;
+        // All modes reserve the same independently seeded final nine seconds.
+        constexpr int seconds[]={54,96,190};
+        constexpr int steps[]={20000,40000,80000};
+        Signal x=excitation(seconds[mode]), y;
         {
             Signal in=hz==rate?x:resample(x,160,147);
             Signal wet(in.size());
@@ -108,7 +111,7 @@ Java_io_github_fredericxs_neuralfour_Converter_distill(JNIEnv* env,jobject self,
         guard(y);
         Weights w{};
         report(2,0);
-        train(x.data(),y.data(),int(x.size()),w.data(),20000,[&](int p,float esr){report(2,p,esr);});
+        train(x.data(),y.data(),int(x.size()),w.data(),steps[mode],[&](int p,float esr){report(2,p,esr);});
         report(3,0);
         auto quality=score(x,y,w);
         report(3,100);

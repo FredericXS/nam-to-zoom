@@ -1,10 +1,71 @@
-# Neural Four para Android · 0.5.0
+# Neural Four para Android · 0.6.0
 
-[Baixar o APK para Android ARM64](../../release/NeuralFour-0.5.0.apk) · [Versão 0.4.0](../../release/NeuralFour-0.4.0.apk)
+[Baixar o APK para Android ARM64](../../release/NeuralFour-0.6.0.apk) · [Versão 0.5.0](../../release/NeuralFour-0.5.0.apk)
 
 A aba **Capturas** converte arquivos NAM no tablet e guarda os resultados em uma
 biblioteca privada. A aba **Zoom e IR** mantém o leitor, os relatórios, as cópias
 de instalação e os gabinetes. O aplicativo não requer servidor, PC ou login.
+
+## Modos de conversão
+
+Em **Capturas**, escolha **Modo** antes de importar os originais. O app guarda
+a escolha para a próxima fila. Para comparar dois modos, importe o mesmo original
+novamente depois de trocar o modo. O nome da versão aparece na biblioteca.
+
+| Modo | Duração do sinal de teste | Atualizações do modelo |
+| --- | ---: | ---: |
+| Rápido | 54 s | 20.000 |
+| Equilibrado | 96 s | 40.000 |
+| Alta fidelidade | 190 s | 80.000 |
+
+A duração do sinal é diferente do tempo real de conversão. O Rápido mantém o
+treino da versão 0.5.0. O modo Alta fidelidade amplia o sinal e o treino,
+com maior consumo de bateria. O ganho de qualidade depende da captura e do
+sinal tocado. Os três modos usam os mesmos nove segundos finais para medir
+o resultado e exigem os mesmos limites de qualidade. O formato e a carga
+declarada na G1X continuam iguais.
+
+Versões de treino diferentes coexistem na biblioteca. A atualização reconhece
+conversões da 0.5.0 como Rápido. Os modelos Compact já compatíveis são
+importados diretamente, sem treino, uma única vez entre os modos.
+
+## Gerenciador de efeitos
+
+1. Mantenha o VXTB3 instalado. Em **Efeitos**, toque em **Ler efeitos da Zoom**.
+   A consulta confere o catálogo e identifica os módulos pelo nome, ID,
+   versão e conteúdo. O painel mostra a memória disponível e as posições
+   personalizadas. Os efeitos de fábrica e o VXTB3 ficam protegidos.
+2. Em **Instalar da biblioteca**, selecione capturas. Para instalar um gabinete
+   em posição livre, escolha um WAV para IR Lite ou IR CAB. O IR Lite pode
+   ser preparado diretamente de um WAV compatível com o conversor de IR CAB.
+   **Remover da Zoom** seleciona módulos a excluir fisicamente da pedaleira.
+   A seleção por si só não grava nada.
+3. Se marcou uma remoção, **Conferir uso nos patches** consulta as 50 memórias
+   sem gravar. Antes de remover, o app repete a verificação. Uma referência
+   no cabeçalho ou na tabela de efeitos, inclusive em bypass, bloqueia o lote.
+   Um erro de resposta, endereço, estrutura ou CRC também bloqueia a remoção.
+   O app não modifica nem guarda patches. A consulta não cobre edições ainda
+   não salvas. Deixe um patch de fábrica selecionado com AUTO SAVE desativado.
+4. Confira a lista e a estimativa de memória. A gravação precisa de espaço
+   para todos os módulos novos e de 16.360 bytes de margem antes de liberar
+   arquivos antigos. Para reutilizar uma posição, conclua a remoção primeiro.
+   Use **Limpar seleção** para descartar o lote antes de confirmar.
+5. **Revisar alterações** mostra cada operação. A instalação é experimental.
+   Uma falha durante a substituição do catálogo pode impedir a inicialização,
+   sem garantia de recuperação. Se aceitar o risco, confirme com
+   `INSTALAR` para adições ou `APLICAR` para lotes com remoção. Mantenha o
+   tablet e a pedaleira alimentados, o app aberto e o USB conectado.
+6. O app guarda os arquivos afetados e os índices anterior e previsto. Grava e
+   relê os módulos novos, atualiza o catálogo do lote e verifica o resultado
+   antes de apagar os módulos retirados. Uma operação interrompida pode
+   deixar arquivos sem registro. Se houver falha após iniciar a gravação,
+   mantenha a alimentação e o USB, não reinicie nem repita a operação.
+   Copie o relatório e exporte a cópia em **Zoom e IR**.
+7. Depois de uma remoção bem-sucedida, **Reinstalar de uma cópia** lista
+   arquivos verificados no armazenamento privado do app, quando a posição
+   original está livre. A opção não restaura uma pedaleira que não inicializa.
+   O ZIP exportado serve para preservar os arquivos. O app não importa ZIPs.
+   Desinstalar o app ou limpar os dados apaga a biblioteca e as cópias internas.
 
 ## Importar e instalar
 
@@ -38,7 +99,7 @@ primeira livre entre N2ZAM2.ZD2 e N2ZAM5.ZD2, com IDs de 0x04001987 a
 0x04001C87. O código do amplificador vem do VXTB3 já instalado e identificado
 pelo SHA-256. O app verifica se os pesos já existem, bloqueia a sobrescrita do
 arquivo de destino, salva o índice anterior e o previsto e relê os módulos
-após a gravação. A inclusão preserva os patches. O app não remove efeitos da Zoom.
+após a gravação. A inclusão preserva os patches. O gerenciador permite remover os AMPs adicionais e os dois IRs.
 
 ## Conversão e limites
 
@@ -52,8 +113,8 @@ após a gravação. A inclusão preserva os patches. O app não remove efeitos d
   Há limites de tamanho e profundidade. Redes com DSP condicional, grupos
   de convolução não unitários e FiLM ativo estão fora desse perfil.
 * Para SlimmableContainer, o motor usa o modelo de faixa completa (1,0).
-  O app usa um sinal sintético local de 54 segundos, reamostragem polifásica
-  e 20 mil atualizações Adam com três threads. O treino usa perda quadrática
+  O app usa um sinal sintético local, reamostragem polifásica
+  e um otimizador Adam com três threads. O treino usa perda quadrática
   ponderada e redução cossenoidal da taxa de aprendizado. O desktop usa outro
   sinal, outra perda e outro otimizador de taxa. Os pesos podem diferir.
 * A estrutura Compact segue `training/a2-mid-44100/model.json`. O aplicativo
@@ -73,8 +134,9 @@ A consulta USB funcionou com o Galaxy Tab S9 FE e Android 16 na versão 0.1.0.
 O Android 0.2.1 instalou IR CAB. Mesmo com três slots vazios, a combinação
 VXTB3 → IR CAB mostrou PROCESS OVERFLOW. Na versão 0.3.0, **VXTB3 → IR Lite**
 funcionou sem sobrecarga. A reinicialização foi confirmada com o VXTB3 sozinho.
-A conversão 0.5.0 passou por integração em Linux via JVM e JNI. A execução
-no tablet e a instalação dos AMPs adicionais ainda aguardam teste físico.
+A conversão 0.5.0 foi confirmada no tablet. Os três modos da versão 0.6.0
+passaram por testes em Linux via JVM e JNI. A versão 0.6.0 ainda aguarda
+teste físico no tablet, inclusive a leitura dos patches e as gravações do gerenciador.
 
 ## IR Lite com o VXTB3 e o IR CAB já instalados
 
@@ -169,7 +231,7 @@ inclusão reversível de uma entrada em CABINET. Confere a disponibilidade do
 nome N2ZCAB.ZD2, salva os índices anterior e previsto e o gabinete no tablet,
 grava o gabinete e confere seus bytes antes de substituir o índice. Confere
 novamente os dois efeitos e o índice ao final. Não grava patches ou firmware.
-Não instala outros NAM, não substitui um IR existente e não oferece remoção.
+Esse procedimento é só para a primeira instalação do IR CAB. Para remoção, use **Efeitos**.
 
 Se houver falha depois de iniciar a gravação, mantenha alimentação e USB,
 não reinicie e não repita a operação. Copie o relatório completo. Use
@@ -225,12 +287,12 @@ O teste `python tests/trial.py` verifica o conversor com NumPy e SoundFile.
 Adicione o caminho de um plano privado do VXTB3 como argumento para executar
 as transferências com o simulador do SDK de desenvolvimento. O pacote
 G1X-IR.pyz do repositório fornece o molde durante a compilação. A assinatura
-da versão 0.5.0 é a mesma usada em 0.3.0 e 0.4.0.
+da versão 0.6.0 é a mesma usada em 0.3.0 e 0.5.0.
 
 Para o teste do importador JVM, rode `python tests/imports.py /caminho/android-json.jar`
 com o org.json compatível com Android (por exemplo, com.vaadin.external.google
 android-json 0.0.20131108.vaadin1). O app usa o org.json nativo do sistema.
-A simulação com o plano privado cobre 62 casos de transferência. O segundo
+A simulação com o plano privado cobre 62 casos de transferência e 15 casos do gerenciador. O segundo
 argumento opcional de trial.py aceita 659 pesos float32 little-endian para
 testar uma captura alternativa. Nenhuma simulação grava na pedaleira.
 
@@ -242,6 +304,10 @@ atalho de importação do Compact exportado.
 ```sh
 export NF_OBJECTS=/tmp/nf-host
 bash tests/workspace.sh /tmp/nf-original /caminho/modelo.nam
+bash tests/workspace.sh /tmp/nf-equilibrado /caminho/modelo.nam original BALANCED
+bash tests/workspace.sh /tmp/nf-alta /caminho/modelo.nam original HIGH
+javac -encoding UTF-8 -cp "/tmp/nf-original:$ANDROID_JSON" -d /tmp/nf-original tests/ProfilesTest.java
+java -cp "/tmp/nf-original:$ANDROID_JSON" io.github.fredericxs.neuralfour.ProfilesTest
 bash tests/workspace.sh /tmp/nf-compact /tmp/nf-original/out.nam direct
 python3 native/teacher_test.py "$NF_OBJECTS" "${NAM_CORE:-$NF_OBJECTS/core}"
 ```

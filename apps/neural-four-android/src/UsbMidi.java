@@ -116,7 +116,7 @@ final class UsbMidi {
             return exchange(command,command.wire());
         }
         @Override public byte[] send(Install.Frame frame) throws IOException {
-            return exchange(Four.Request.STATUS,frame.wire());
+            return exchange(frame.reply,frame.wire());
         }
         private byte[] exchange(Four.Request command,byte[] msg) throws IOException {
             synchronized(this) { frames.reset(); replies.clear(); }

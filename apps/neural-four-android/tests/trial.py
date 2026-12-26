@@ -22,7 +22,7 @@ CAT,BANK,CAB = ir.CAT,ir.BANK_NAME,ir.CAB_NAME
 with tempfile.TemporaryDirectory() as tmp:
     d=Path(tmp)
     subprocess.run(['javac','-encoding','UTF-8','-d',tmp,
-                    *(str(APP/'src'/f'{x}.java') for x in ('Cab','Install','Four','Discovery','Nam')),
+                    *(str(APP/'src'/f'{x}.java') for x in ('Cab','Install','Four','Discovery','Nam','Rack','PatchUse')),
                     str(APP/'tests/Trial.java')],check=True)
     cmd=['java','-cp',tmp,'io.github.fredericxs.neuralfour.Trial',tmp]
     app=ROOT/'release/G1X-IR.pyz'
@@ -168,3 +168,72 @@ with tempfile.TemporaryDirectory() as tmp:
             assert not any(p[3:5]==bytes.fromhex('6023') for p in pedal.rx_log)
             if mode=='late_change': assert checks==3
         print('MIDI simulation',CAB,mode,'OK')
+
+    # Validate batch planning and ordering against an independent catalogue writer.
+    amp2='N2ZAM2.ZD2'
+    populated=ir._flst().zoomzt2.zoomzt2().add_effect(with_lite,amp2,'0.01',0x04001987)
+    allfiles={CAT:populated,BANK:bank,ir.CAB_NAME:full,LITE_NAME:(d/'prepared.bin').read_bytes(),amp2:(d/amp2).read_bytes()}
+    (d/'weights.bin').write_bytes(allfiles[amp2][12334:12334+2636])
+    empty={CAT:baseline,BANK:bank}
+    for mode in ('preview','remove','restore','add','mixed','in_use','bypassed','bad_crc','bad_addr','bad_count',
+                 'bad_module','storage','occupied','index_lost','failed_delete'):
+        files=dict(empty if mode in ('restore','add','occupied') else allfiles)
+        if mode=='bad_module':
+            data=bytearray(files[amp2]); data[525]^=1; files[amp2]=bytes(data)
+        if mode=='occupied': files[amp2]=b'unknown'
+        pedal=MockPedal(files,disk_available=12270 if mode=='storage' else 220860)
+        if mode=='index_lost':
+            pedal.fault=Fault('dead',name=CAT,sub=ir.fs.SUB_WRITE_BLOCK,block=2)
+        proc=subprocess.Popen(cmd+['manager',mode],stdin=subprocess.PIPE,stdout=subprocess.PIPE)
+        patches=0
+        while True:
+            hdr=proc.stdout.read(4)
+            if not hdr: break
+            wire=proc.stdout.read(struct.unpack('>I',hdr)[0])
+            assert wire[0]==240 and wire[-1]==247 and max(wire[1:-1])<128
+            msg=wire[1:-1]
+            if msg==IDENTITY_REQUEST: b=bytes.fromhex('7e000602526e000d00322e3030')
+            elif msg==bytes.fromhex('52006e44'):
+                b=bytes.fromhex('52006e43')+bytes([40 if mode=='bad_count' else 50,0,0,4,0,0,10,0])
+            elif msg[:4]==bytes.fromhex('52006e46'):
+                assert len(msg)==10 and msg[6]*10+msg[8]==patches
+                patches+=1
+                data=bytearray(512)
+                struct.pack_into('<4sIII',data,0,b'PTCF',184,1,5)
+                struct.pack_into('<4sI',data,56,b'EDTB',120)
+                if mode=='in_use' and patches==50: struct.pack_into('<I',data,52,LITE_ID)
+                if mode=='bypassed' and patches==41: struct.pack_into('<I',data,64,0x04001987<<1)
+                crc=bytearray(ir.fs.crc32_tail(data))
+                if mode=='bad_crc': crc[2]^=1
+                b=bytes.fromhex('52006e45')+msg[4:10]+bytes([0,4])+bytes(ir.fs.pack7(data))+crc
+                if mode=='bad_addr': b=b[:6]+bytes([1])+b[7:]
+            elif mode=='failed_delete' and msg[3:5]==bytes.fromhex('6024') and msg[5:-1].decode()==ir.CAB_NAME:
+                b=None
+            else:
+                assert msg[3] in (0x52,0x53,0x60)
+                if msg[3:5]==bytes.fromhex('6024') and msg[5:-1].decode() in files and msg[5:-1].decode()!=CAT:
+                    assert patches==50 and msg[5:-1] not in pedal.files[CAT]
+                pedal.send(list(msg))
+                b=pedal.recv(1)
+                if b and b[3:6]==bytes.fromhex('600429'):
+                    b=b[:10]+bytes((ir.nam.TOTAL>>i)&127 for i in range(0,35,7))+b[15:]
+            proc.stdin.write(struct.pack('>i',len(b) if b else -1)+(b or b''))
+            proc.stdin.flush()
+        assert proc.wait(timeout=5)==0,mode
+        assert pedal.files[BANK]==bank
+        deleted=[p[5:-1].decode() for p in pedal.rx_log if p[3:5]==bytes.fromhex('6024')]
+        if mode=='remove':
+            assert pedal.files==empty and deleted==[CAT,ir.CAB_NAME,LITE_NAME,amp2]
+        elif mode=='restore':
+            assert pedal.files==allfiles and deleted[-1]==CAT
+        elif mode=='add':
+            assert pedal.files[amp2]==allfiles[amp2] and deleted==[amp2,CAT]
+        elif mode=='mixed':
+            assert deleted==['N2ZAM3.ZD2',CAT,ir.CAB_NAME] and ir.CAB_NAME not in pedal.files
+            assert pedal.files[amp2]==allfiles[amp2] and pedal.files[LITE_NAME]==allfiles[LITE_NAME]
+        elif mode in ('index_lost','failed_delete'):
+            assert deleted==[CAT] and all(pedal.files[name]==val for name,val in files.items() if name!=CAT)
+        else:
+            if mode=='preview': assert patches==50
+            assert not deleted and files==pedal.files and pedal.pcmode==0,mode
+        print('Manager',mode,'OK')
