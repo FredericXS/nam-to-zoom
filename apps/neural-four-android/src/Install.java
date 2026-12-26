@@ -99,15 +99,36 @@ final class Install {
     private static void close(Link p) throws IOException {
         try { p.ask(CLOSE); } finally { p.ask(END); }
     }
-    private static long status(Link p,Request check) throws IOException {
+    private static long status(Link p,Request check,Progress log) throws IOException {
+        ensure(check==CHECK_CAT || check==CHECK_CAB || check==CHECK_REF,"Consulta inválida");
+        String which=check==CHECK_CAT?"Índice":check==CHECK_CAB?"IR CAB":"Referência";
         try {
             p.ask(check);
             byte[] b=p.ask(STATUS);
-            ensure(b.length>=10 && b[4]==1,"Resposta de presença incerta");
-            return u35(b,b.length-5)&0xffffffffL;
+            // The marker at offset 4 in mock_pedal is not a cross-device
+            // invariant. Like file_session.file_check, read the final 5 bytes.
+            String shape=String.format(Locale.ROOT,"%s • %d B • tipo %s",which,b.length,
+                    b.length>4 ? String.format(Locale.ROOT,"%02X",b[4]&255) : "?");
+            ensure(STATUS.matches(b) && b.length>=10,"Resposta de presença incompleta • "+shape);
+            long code=u35(b,b.length-5);
+            log.note(String.format(Locale.ROOT,"%s • código %08X",shape,code));
+            return code;
         } finally {
             try { p.ask(CHECK_END); } finally { close(p); }
         }
+    }
+    private static long checkVacant(Link p,Progress log) throws IOException {
+        // Require a positive control and an independent negative control.
+        // A generic nonzero error from checking the cabinet alone is insufficient.
+        ensure(status(p,CHECK_CAT,log)==0,"Índice não localizado");
+        long missing=status(p,CHECK_REF,log);
+        ensure(missing!=0,"Referência de ausência inconclusiva");
+        long cab=status(p,CHECK_CAB,log);
+        ensure(cab!=0,"N2ZCAB.ZD2 já existe. Arquivo preservado.");
+        ensure(cab==missing,"Código de presença diferente da referência");
+        ensure(status(p,CHECK_CAT,log)==0 && status(p,CHECK_CAB,log)==missing,
+               "Presença inconsistente. Arquivos preservados.");
+        return missing;
     }
     private static void confirmNam(Link p) throws IOException {
         ensure(Cab.sha(readFile(p,READ_NAM,18560)).equals(VX),"NAM diferente do VXTB3 esperado");
@@ -135,10 +156,7 @@ final class Install {
             byte[] next=addCab(old);
             confirmNam(port);
             ensure(space(port.ask(SPACE))>=MINIMUM,"Espaço insuficiente para o IR");
-            ensure(status(port,CHECK_CAT)==0,"Índice não localizado");
-            long absent=status(port,CHECK_CAB);
-            ensure(absent!=0 && status(port,CHECK_CAT)==0 && status(port,CHECK_CAB)==absent,
-                   "Arquivo de IR já presente ou resposta inconsistente");
+            long absent=checkVacant(port,log);
             byte[] module=cab.data();
             ensure(module.length==Cab.LENGTH && Cab.sha(module).equals(cab.hash),"IR alterado");
             File dir=Files.createTempDirectory(root.toPath(),"IR-").toFile();
@@ -147,7 +165,7 @@ final class Install {
             save(dir,Target.CAB.file,module);
             backup=dir;
             log.note("Cópia interna • "+dir.getName());
-            ensure(Arrays.equals(old,readIndex(port)) && status(port,CHECK_CAB)==absent,
+            ensure(Arrays.equals(old,readIndex(port)) && status(port,CHECK_CAB,log)==absent,
                    "Estado alterado antes da transferência");
             log.note("Gravando IR CAB • mantenha o USB conectado");
             started=true;

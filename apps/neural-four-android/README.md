@@ -1,19 +1,34 @@
-# Neural Four para Android · 0.2.0
+# Neural Four para Android · 0.2.1
 
-[Baixar atualização](../../release/NeuralFour-0.2.0.apk) · [Leitor 0.1.0](../../release/NeuralFour-0.1.0.apk)
+[Baixar atualização](../../release/NeuralFour-0.2.1.apk) · [Leitor 0.1.0](../../release/NeuralFour-0.1.0.apk)
 
 O leitor 0.1.0 identificou uma G1X FOUR 2.00 pelo MIDI USB no Galaxy Tab S9 FE
 com Android 16 e obteve duas leituras idênticas do índice com os CRCs válidos.
-A versão 0.2.0 mantém o MIDI nativo, espera até seis segundos pela porta e
+A versão 0.2.1 mantém o MIDI nativo, espera até seis segundos pela porta e
 consulta a lista de dispositivos MIDI mesmo que a lista USB esteja vazia.
 
 **A gravação pelo tablet e o áudio do IR ainda não foram testados fisicamente.**
 Uma interrupção ao substituir o índice ou um módulo incompatível pode impedir
 a inicialização da pedaleira. A cópia de segurança não garante recuperação.
 
+## Correção da consulta de presença
+
+A versão 0.2.0 podia parar com “Resposta de presença incerta” antes de
+gravar qualquer arquivo. O simulador usa o marcador 01 na posição 4.
+O programa para Windows lê o código nos cinco bytes finais da resposta.
+A versão 0.2.1 usa esses cinco bytes e registra no relatório o tamanho da
+mensagem, o marcador e o código para cada consulta de presença.
+
+O app exige uma resposta de arquivo presente para o índice. Consulta também
+um nome de referência (NFCK021.ZD2) que deve estar ausente. O instalador
+não cria esse arquivo. Se o nome de referência existir, se o gabinete
+já estiver presente ou se os códigos de ausência divergirem, o app para
+antes de gravar. Os testes com formatos alternativos usam mensagens
+simuladas. O relatório da versão anterior não continha a resposta USB bruta.
+
 ## Consulta e preparo local
 
-1. Instale o APK sobre a versão 0.1.0, sem apagar os dados do aplicativo.
+1. Instale o APK sobre a versão 0.1.0 ou 0.2.0, sem apagar os dados do aplicativo.
 2. Feche outros apps MIDI e alimente a Zoom de forma estável. Deixe apenas uma
    Zoom conectada ao tablet pelo OTG com cabo de dados. Use o modo normal.
 3. Toque em **Consultar pedaleira**. O app verifica o firmware, o espaço livre e
@@ -92,4 +107,4 @@ O teste `python tests/trial.py` verifica o conversor com NumPy e SoundFile.
 Adicione o caminho de um plano privado do VXTB3 como argumento para executar
 as transferências com o simulador do SDK de desenvolvimento. O pacote
 G1X-IR.pyz do repositório fornece o molde durante a compilação. A assinatura
-da versão 0.2.0 é a mesma usada em 0.1.0.
+da versão 0.2.1 é a mesma usada em 0.1.0.

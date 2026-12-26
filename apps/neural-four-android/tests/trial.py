@@ -47,17 +47,23 @@ with tempfile.TemporaryDirectory() as tmp:
         print("WAV OK. Supply a private VXTB3 plan for MIDI tests.")
         sys.exit(0)
     old,new,bank,cab=ir.prepare(Path(sys.argv[1]),app,d/'test.wav')
-    for mode in ['ok','nam','catalogue','occupied','storage','corrupt','lost','retry','index_lost']:
+    success={'ok','retry','other_marker','other_shape'}
+    for mode in ['ok','nam','catalogue','occupied','storage','corrupt','lost','retry','index_lost',
+                 'other_marker','other_shape','ref_present','short','unexpected_code','late_change',
+                 'occupied_other_marker','catalogue_error','all_zero']:
+        checked=None
+        checks=0
         files={CAT:old,BANK:bank}
         if mode=='nam': files[BANK]=bytes(len(bank))
-        if mode=='occupied': files[CAB]=b'reserved'
+        if mode in ('occupied','occupied_other_marker'): files[CAB]=b'reserved'
+        if mode=='ref_present': files['NFCK021.ZD2']=b'reserved'
         pedal=MockPedal(files,disk_available=20450 if mode=='storage' else 241310)
         if mode in ('corrupt','retry'):
             pedal.fault=Fault('corrupt_stored',name=CAT if mode=='retry' else CAB,block=3)
         if mode in ('index_lost','lost'):
             pedal.fault=Fault('dead',name=CAT if mode=='index_lost' else CAB,sub=ir.fs.SUB_WRITE_BLOCK,block=2)
         sha='invalid' if mode=='catalogue' else hashlib.sha256(old).hexdigest()
-        proc=subprocess.Popen(cmd+['ok' if mode=='retry' else mode,sha],stdin=subprocess.PIPE,stdout=subprocess.PIPE)
+        proc=subprocess.Popen(cmd+['ok' if mode in success else mode,sha],stdin=subprocess.PIPE,stdout=subprocess.PIPE)
         while True:
             n=proc.stdout.read(4)
             if not n: break
@@ -69,6 +75,25 @@ with tempfile.TemporaryDirectory() as tmp:
             else:
                 pedal.send(list(msg))
                 b=pedal.recv(1)
+                if msg[3:5]==bytes.fromhex('6025'):
+                    checked=msg[7:-1].decode()
+                    assert checked in (CAT,CAB,'NFCK021.ZD2')
+                elif checked is not None and msg[3:5]==bytes.fromhex('6005'):
+                    # Synthetic variations for the same status word. No hardware dump assumed.
+                    if checked==CAB: checks+=1
+                    if mode in ('other_marker','occupied_other_marker'):
+                        b=b[:4]+b'\x04'+b[5:]
+                    elif mode=='other_shape':
+                        b=b[:4]+b'\x02'+b[-5:]
+                    elif mode=='short':
+                        b=b[:9]
+                    elif mode=='all_zero':
+                        b=b[:4]+b'\x04'+b[5:-5]+bytes(5)
+                    elif ((mode=='unexpected_code' and checked==CAB) or
+                          (mode=='catalogue_error' and checked==CAT) or
+                          (mode=='late_change' and checked==CAB and checks==3)):
+                        b=b[:-5]+bytes([9,0,0,0,0])
+                    checked=None
                 if b and b[3:6]==bytes.fromhex('600429'):
                     b=b[:10]+bytes((ir.nam.TOTAL>>i)&127 for i in range(0,35,7))+b[15:]
             proc.stdin.write(struct.pack('>i',len(b) if b else -1)+(b or b''))
@@ -76,12 +101,16 @@ with tempfile.TemporaryDirectory() as tmp:
         assert proc.wait(timeout=5)==0
         deleted=[p[5:-1].decode() for p in pedal.rx_log if p[3:5]==bytes.fromhex('6024')]
         assert pedal.files[BANK]==files[BANK]
-        if mode in ('ok','retry'):
+        if mode in success:
+            assert checks==3
             assert pedal.files=={CAT:new,BANK:bank,CAB:cab} and pedal.pcmode==0
             assert deleted==[CAB,CAT]+([CAT] if mode=='retry' else [])
         elif mode=='index_lost':
             assert deleted==[CAB,CAT] and not any(p[3:]==b'\x53' for p in pedal.rx_log)
         elif mode in ('corrupt','lost'):
             assert deleted==[CAB] and pedal.files[CAT]==old
-        else: assert not deleted and pedal.files==files
+        else:
+            assert not deleted and pedal.files==files and pedal.pcmode==0
+            assert not any(p[3:5]==bytes.fromhex('6023') for p in pedal.rx_log)
+            if mode=='late_change': assert checks==3
         print('MIDI simulation',mode,'OK')

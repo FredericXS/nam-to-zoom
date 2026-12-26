@@ -6,7 +6,7 @@ a inclusão e a remoção de um banco Compact de um modelo em memória.
 
 [Neural Four para Android](apps/neural-four-android/README.md) permite testar a leitura da G1X via USB OTG.
 A consulta com a versão 0.1.0 funcionou no Galaxy Tab S9 FE com Android 16.
-O [APK 0.2.0](release/NeuralFour-0.2.0.apk) adiciona a conversão de WAV e uma instalação experimental de IR CAB após o VXTB3. A gravação via Android e o áudio do gabinete ainda aguardam teste físico.
+O [APK 0.2.1](release/NeuralFour-0.2.1.apk) corrige a consulta de presença e inclui a conversão de WAV e uma instalação experimental de IR CAB após o VXTB3. A gravação via Android e o áudio do gabinete ainda aguardam teste físico.
 
 **A instalação geral na G1X FOUR está desativada.** O [teste restrito de um NAM](docs/G1X-FOUR.md#teste-restrito-de-um-nam)
 usa um utilitário separado e aceita apenas um módulo identificado pelo SHA-256.

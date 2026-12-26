@@ -136,7 +136,7 @@ public final class MainActivity extends Activity {
         label(right,"Catálogo de efeitos",23,FG,true,0);
         stats=label(right,"",16,DIM,false,8);
         catalogue=add(right,box(1),MATCH_PARENT,WRAP_CONTENT,12,0);
-        label(page,"Neural Four  0.2.0     /     Teste local para firmware 2.00",12,DIM,false,18);
+        label(page,"Neural Four  0.2.1     /     Teste local para firmware 2.00",12,DIM,false,18);
         setContentView(scroll); refresh();
     }
     class Pedal extends View {
@@ -295,7 +295,7 @@ public final class MainActivity extends Activity {
         if(busy || blocked) return;
         busy=true; writing=job!=null; failed=false; done=false; result=null;
         detail="Mantenha o app aberto e o USB conectado.";
-        report="Neural Four 0.2.0 • Android "+Build.VERSION.RELEASE+" • "+Build.MODEL;
+        report="Neural Four 0.2.1 • Android "+Build.VERSION.RELEASE+" • "+Build.MODEL;
         if(writing) report+="\nIR CAB • "+cabinet.summary+"\nSHA256 IR "+cabinet.hash;
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         layout();
