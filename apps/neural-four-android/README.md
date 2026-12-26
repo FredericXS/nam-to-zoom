@@ -1,11 +1,39 @@
-# Neural Four para Android · 0.8.0
+# Neural Four para Android · 0.9.0
 
-[Baixar o APK para Android ARM64](../../release/NeuralFour-0.8.0.apk) · [Versão 0.7.0](../../release/NeuralFour-0.7.0.apk)
+[Baixar o APK para Android ARM64](../../release/NeuralFour-0.9.0.apk) · [Versão 0.8.0](../../release/NeuralFour-0.8.0.apk)
 
 A aba **Capturas** converte arquivos NAM no tablet e guarda os resultados em uma
 biblioteca privada. A aba **Zoom e IR** mantém o leitor, os relatórios, as cópias
 de instalação e os gabinetes. A conversão funciona offline. Para obter um
 original que ainda não está no tablet, o app usa uma conexão HTTPS com a Zoom.
+
+## DRIVE 328
+
+A conversão e o ensaio em série já funcionam no computador. O APK e o
+módulo da pedaleira são experimentais. O primeiro teste em hardware continua
+pendente. O risco de falha de inicialização durante a instalação permanece.
+
+1. Atualize o APK sem desinstalar a versão anterior. Em **Capturas**, selecione
+   o modo **Equilibrado**. Use **Importar .nam**, escolha o arquivo original do
+   overdrive e marque **DRIVE 328**. A opção Automática mantém o DRIVE de 659
+   pesos para originais comuns. O modo de treino controla a duração da
+   conversão, sem alterar a carga do modelo escolhido.
+2. Confira o resultado de 328 pesos. O app bloqueia a destilação se o ESR
+   ultrapassar 5% ou a correlação ficar abaixo de 0,95. Se necessário, tente
+   Alta fidelidade. A conversão fica em uma entrada própria da biblioteca.
+   Importações diretas de modelos compatíveis não recebem nota de conversão.
+3. Para instalar, conecte a G1X FOUR 2.00 com o VXTB3 de referência.
+   Confira o destino **L1** a **L4** e a margem de 32.720 bytes livres.
+   Leia [as precauções de instalação](#importar-e-instalar) antes de confirmar.
+4. Com AUTO SAVE desligado, use um patch de teste e volume baixo.
+   Teste primeiro o DRIVE 328 sozinho. Confira áudio, bypass e controles.
+   Se funcionar, acrescente apenas **um AMP NAM** depois dele.
+   Os outros três slots devem estar vazios, inclusive de efeitos desligados.
+   Mantenha o patch sem salvar no primeiro ensaio.
+5. Se aparecer PROCESS OVERFLOW, retire o último bloco. Se houver ruído,
+   cortes ou travamento, silencie a saída e interrompa o teste. Registre o
+   resultado e o relatório. A carga declarada de 240 é uma estimativa.
+   A aceitação pelo firmware e a estabilidade de áudio precisam de teste físico.
 
 ## AMP e DRIVE
 
@@ -20,18 +48,20 @@ a categoria antes de instalar, principalmente em arquivos sem metadados.
 | --- | --- | --- | --- |
 | AMP | 04 | N2 a N5 | N2ZAM2.ZD2 a N2ZAM5.ZD2 |
 | DRIVE | 03 | D1 a D4 | N2ZDR1.ZD2 a N2ZDR4.ZD2 |
+| DRIVE 328 | 03 | L1 a L4 | N2ZLT1.ZD2 a N2ZLT4.ZD2 |
 
-As capturas existentes continuam em AMP. Para alterar o destino, toque em
+As capturas existentes mantêm a categoria. Nos modelos de 659 pesos, toque em
 **AMP** ou **DRIVE** na ficha da captura. O app guarda a escolha e reutiliza os
 pesos. Ao reimportar um arquivo em Automática, a escolha salva é preservada.
 As mudanças na biblioteca valem para a próxima instalação. Para mover um
 NAM já instalado, remova-o em **Efeitos → NAM e IR** e depois instale-o na
 nova categoria. A remoção é bloqueada se algum patch salvo usar o módulo.
 O VXTB3 fica protegido. Os controles Input, Bass, Treb e Vol são os mesmos
-nas duas categorias.
+em todos os modelos.
 
-**Use um NAM por patch.** As oito posições são opções no catálogo. A carga
-de dois NAM em série sugere alto risco de PROCESS OVERFLOW. Consulte a
+As posições são opções de armazenamento. Dois modelos de 659 pesos no mesmo
+patch têm alto risco de PROCESS OVERFLOW. Use o DRIVE 328 para o teste com AMP.
+Consulte a
 [análise técnica](../../docs/G1X-FOUR.md#dois-nam-em-série).
 
 ## Modos de conversão
@@ -150,10 +180,10 @@ Zoom. Este projeto é independente e não tem vínculo com a Zoom.
    demorar vários minutos. **Cancelar fila** preserva os resultados concluídos.
 3. Selecione uma captura pronta. Confira o nome, a taxa de origem e o resultado.
    **Renomear** altera o rótulo de até cinco caracteres no tablet. **Exportar .nam**
-   salva uma cópia Compact compatível com o nam2zoom. Ambas as etapas são opcionais.
+   salva uma cópia Compact com dois ou três canais. Ambas as etapas são opcionais.
    **Retirar da biblioteca** apaga só a cópia local. O original fica intacto.
 4. Para instalar, use a G1X FOUR 2.00 com o VXTB3 da primeira instalação e
-   ao menos 36.810 bytes livres. Selecione um patch de fábrica, desligue AUTO SAVE
+   ao menos 36.810 bytes livres para 659 pesos ou 32.720 para 328 pesos. Selecione um patch de fábrica, desligue AUTO SAVE
    e silencie a saída. Use alimentação estável e OTG com cabo de dados.
    **Consultar pedaleira** faz uma leitura e volta à captura selecionada.
 5. **Revisar instalação** mostra a categoria e a posição. É uma gravação experimental.
@@ -167,13 +197,16 @@ Zoom. Este projeto é independente e não tem vínculo com a Zoom.
    volume baixo e os quatro outros slots vazios. Preserve o patch do VXTB3.
    Confira a categoria, o áudio, o bypass e os controles antes de salvar.
 
-O app usa a primeira posição livre da categoria. O código de áudio vem do
-VXTB3 instalado e verificado pelo SHA-256. O app rejeita pesos duplicados
+O app usa a primeira posição livre da categoria. Os modelos de 659 pesos usam o
+código do VXTB3 instalado e verificado pelo SHA-256. DRIVE 328 usa um módulo
+próprio com pesos zerados no APK. O app confere seu SHA-256 antes do uso. O app rejeita pesos duplicados
 entre categorias, protege o arquivo de destino contra sobrescrita, salva o
 índice anterior e o previsto e relê os arquivos. A instalação não edita patches.
 
 ## Conversão e limites
 
+* DRIVE 328 usa 2 canais internos e 14 camadas. Para converter, use o .nam.
+  Um Compact exportado de 328 pesos pode ser reimportado diretamente.
 * Um Compact de 3 canais, 14 camadas, 659 pesos e 44,1 kHz entra diretamente.
   Um N2ZBANK.ZD2 Compact de um modelo do nam2zoom v1.2.3 também serve.
   Nesse caso o importador aproveita só os pesos e o nome após validar o banco.
@@ -189,7 +222,7 @@ entre categorias, protege o arquivo de destino contra sobrescrita, salva o
   ponderada e redução cossenoidal da taxa de aprendizado. O desktop usa outro
   sinal, outra perda e outro otimizador de taxa. Os pesos podem diferir.
 * A estrutura Compact segue `training/a2-mid-44100/model.json`. O aplicativo
-  usa `dsp/nam_a2_compact/compact_pair.c` para avaliar os últimos nove segundos,
+  usa `compact_pair.c` ou `drive_pair.c` para avaliar os últimos nove segundos,
   separados do treino e da escolha dos pesos. Segue os critérios de
   `tools/nam2zoom/adapt.py` com ESR de até 5% e correlação mínima de 0,95.
   ESR é a energia do erro dividida pela energia da referência. A conversão
@@ -206,7 +239,7 @@ O Android 0.2.1 instalou IR CAB. Mesmo com três slots vazios, a combinação
 VXTB3 → IR CAB mostrou PROCESS OVERFLOW. Na versão 0.3.0, **VXTB3 → IR Lite**
 funcionou sem sobrecarga. A reinicialização foi confirmada com o VXTB3 sozinho.
 A conversão 0.5.0 foi confirmada no tablet. Os três modos da versão 0.6.0
-passaram por testes em Linux via JVM e JNI. A versão 0.8.0 ainda aguarda
+passaram por testes em Linux via JVM e JNI. A versão 0.9.0 ainda aguarda
 teste físico no tablet, inclusive a leitura dos patches e as gravações do gerenciador.
 
 ## IR Lite com o VXTB3 e o IR CAB já instalados
@@ -332,6 +365,23 @@ exportação e as cópias de instalação podem conter dados pessoais.
 
 ## Compilação e testes
 
+O módulo sem capturas fica em `release/g1x-drive328.bin`. Consulte a
+[reprodução do ensaio](../../docs/G1X-FOUR.md#dois-nam-em-série).
+Para testar a conversão local, compile a biblioteca JNI em uma pasta de
+trabalho nova e use um arquivo pessoal. Defina WORK, ANDROID_JSON e NAM_CORE.
+Escolha um diretório de objetos para o compilador do host.
+
+```sh
+NF_OBJECTS="$WORK/obj" bash native/build_native.sh "$WORK" host
+javac -encoding UTF-8 -cp "$ANDROID_JSON" -d "$WORK" src/{Four,Cab,Nam,Library,ImportNam,Converter}.java tests/Drive328Test.java
+java -Xcheck:jni -Djava.library.path="$WORK" -cp "$WORK:$ANDROID_JSON" io.github.fredericxs.neuralfour.Drive328Test "$WORK/result" /local/drive.nam BALANCED
+```
+
+O teste salva cópias privadas em result. Para simular as transferências com
+328 pesos, use o comando de drive.py abaixo e adicione `"$WORK/result/out.nam"`
+como quinto argumento. O terceiro argumento continua sendo o Compact de 659 pesos.
+
+
 Para o ensaio de AMP e DRIVE sem USB, com o SDK e as dependências descritos
 abaixo, rode a partir da pasta do app
 
@@ -375,7 +425,7 @@ O teste `python tests/trial.py` verifica o conversor com NumPy e SoundFile.
 Adicione o caminho de um plano privado do VXTB3 como argumento para executar
 as transferências com o simulador do SDK de desenvolvimento. O pacote
 G1X-IR.pyz do repositório fornece o molde durante a compilação. A assinatura
-da versão 0.8.0 é a mesma usada em 0.6.0 e 0.7.0.
+da versão 0.9.0 é a mesma usada em 0.7.0 e 0.8.0.
 
 Para conferir as referências públicas sem USB, use
 `python tests/stock_catalog.py | diff - stock.tsv`. O script aceita como argumento

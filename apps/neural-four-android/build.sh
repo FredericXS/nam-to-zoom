@@ -11,6 +11,8 @@ mkdir -p "$D"/{classes,dex,gen}
 "$BUILD_TOOLS/aapt2" compile --dir res -o "$D/res.zip"
 mkdir "$D/assets"
 cp stock.tsv "$D/assets/"
+cp ../../release/g1x-drive328.bin "$D/assets/drive328.bin"
+cp ../../release/DRIVE328-LICENSE.txt "$D/assets/"
 bash native/build_native.sh "$D/native"
 cp "$D/native/NOTICE.txt" "$D/assets/"
 mkdir -p "$D/lib/arm64-v8a"
@@ -22,7 +24,7 @@ javac -encoding UTF-8 -source 8 -target 8 -Xlint:-options -bootclasspath "$ANDRO
 zip -qj "$D/base.apk" "$D/dex/classes.dex"
 (cd "$D" && zip -q base.apk lib/arm64-v8a/libneuralfour.so)
 "$BUILD_TOOLS/zipalign" -P 16 -f 4 "$D/base.apk" "$D/aligned.apk"
-OUT=../../release/NeuralFour-0.8.0.apk
+OUT=../../release/NeuralFour-0.9.0.apk
 "$BUILD_TOOLS/apksigner" sign --ks "$FOUR_KEYSTORE" --ks-pass env:FOUR_PASS --out "$OUT" "$D/aligned.apk"
 "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$OUT"
 sha256sum "$OUT"

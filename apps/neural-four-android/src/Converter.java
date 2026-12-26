@@ -32,7 +32,7 @@ final class Converter {
     private static Nam.Kind detect(JSONObject metadata) {
         if(metadata==null) return Nam.Kind.AMP;
         String exported=metadata.optString("neural_four_category","");
-        if(exported.equals("DRIVE") || exported.equals("AMP")) return Nam.Kind.valueOf(exported);
+        if(exported.equals("LIGHT") || exported.equals("DRIVE") || exported.equals("AMP")) return Nam.Kind.valueOf(exported);
         String gear=metadata.optString("gear_type","").toLowerCase(Locale.ROOT).trim();
         if(gear.matches("amp|amplifier|amp_head|amp_cab|combo")) return Nam.Kind.AMP;
         String type=gear+" "+metadata.optString("pedal_type","").toLowerCase(Locale.ROOT);
@@ -54,12 +54,9 @@ final class Converter {
         note("Lendo a captura",0);
         ensure(b.length>0 && b.length<=8388608,"Arquivo vazio ou maior que 8 MiB");
         String sourceHash=Cab.sha(b);
-        String key=mode.key(sourceHash);
         String name=filename.replaceAll("[\\p{Cntrl}\\p{Cf}]","").trim();
         if(name.length()>120) name=name.substring(0,120);
         Library.Entry saved;
-        try { saved=library.fetch(key); } catch(IOException corrupted) { saved=null; }
-        if(saved!=null) return reuse(saved,requested);
         Nam.Kind detected=Nam.Kind.AMP;
         Nam nam=null;
         int hz=44100;
@@ -83,14 +80,20 @@ final class Converter {
                 throw new IOException("Arquivo NAM inválido");
             }
         }
-        if(nam!=null && mode!=Library.Mode.FAST) {
-            key=sourceHash;
-            try { saved=library.fetch(key); } catch(IOException invalid) { saved=null; }
-            if(saved!=null && saved.esr<0) return reuse(saved,requested);
+        if(nam!=null && nam.kind==Nam.Kind.LIGHT) detected=Nam.Kind.LIGHT;
+        Nam.Kind kind=requested==null?detected:requested;
+        boolean light=kind==Nam.Kind.LIGHT;
+        if(nam!=null && nam.kind.bytes()!=kind.bytes()) {
+            ensure(!light || b[0]!='Z',"Para DRIVE 328 importe o .nam original");
+            nam=null; // channel count changes require real distillation
         }
+        String family=light?Cab.sha(("drive328/v1/"+sourceHash).getBytes(StandardCharsets.US_ASCII)):sourceHash;
+        String key=nam!=null?family:mode.key(family);
+        try { saved=library.fetch(key); } catch(IOException invalid) { saved=null; }
+        if(saved!=null && saved.nam.kind.bytes()==kind.bytes()) return reuse(saved,requested);
         if(nam==null) {
             note("Preparando o modelo",1);
-            byte[] output=new byte[Nam.BYTES];
+            byte[] output=new byte[kind.bytes()];
             File file=File.createTempFile("nf-",".nam",temp);
             try {
                 try(FileOutputStream stream=new FileOutputStream(file)) { stream.write(b); }
@@ -101,11 +104,12 @@ final class Converter {
             } catch(LinkageError unavailable) { throw new IOException("Motor de conversão indisponível neste aparelho"); }
             finally { file.delete(); }
             ensure(esr>=0 && esr<=.05 && cor>=.95 && cor<=1,
-                String.format(new Locale("pt","BR"),"Qualidade insuficiente • ESR %.2f%%, correlação %.4f. Instalação bloqueada.",esr*100,cor));
+                String.format(new Locale("pt","BR"),"Qualidade insuficiente • ESR %.2f%%, correlação %.4f. Instalação bloqueada.",esr*100,cor)
+                +(light && mode!=Library.Mode.HIGH?" Tente um modo de maior fidelidade.":""));
             String label=name.replaceFirst("(?i)\\.nam$","").toUpperCase(Locale.ROOT).replaceAll("[^A-Z0-9]","");
-            nam=new Nam(output,label.isEmpty()?"AMP":label.substring(0,Math.min(5,label.length())));
+            nam=new Nam(output,label.isEmpty()?"AMP":label.substring(0,Math.min(5,label.length())),kind);
         }
-        nam=new Nam(nam.values(),nam.label,requested==null?detected:requested);
+        nam=new Nam(nam.values(),nam.label,kind);
         Library.Entry entry=new Library.Entry(key,name,nam,hz,esr,cor,esr<0?Library.Mode.FAST:mode);
         note("Salvando na biblioteca",100);
         library.save(entry);

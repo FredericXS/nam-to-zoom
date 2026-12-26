@@ -16,10 +16,13 @@ namespace nf {
 namespace {
 // Same order and dilations as compact_process_pair and the n2z Compact
 // WaveNet. Time is contiguous so Clang can vectorize across a training crop.
-constexpr int T=3072, Skip=1664, N=659, Jobs=3, Hz=44100;
+constexpr int T=3072, Skip=1664, Jobs=3, Hz=44100;
 constexpr int D[]={1,3,7,17,41,101,239,1,3,7,17,41,101,239};
-constexpr int Head=3+14*45;
-using Channels=float[3][T];
+template<int C> struct Trainer {
+static constexpr int Bias=3*C*C, Mixin=Bias+C, Matrix=Mixin+C, Offset=Matrix+C*C;
+static constexpr int Layer=Offset+C, Head=C+14*Layer, N=Head+C*8+2;
+static_assert((C==2 && N==328) || (C==3 && N==659));
+using Channels=float[C][T];
 using Weights=std::array<float,N>;
 
 #if defined(__clang__)
@@ -36,18 +39,18 @@ struct alignas(64) Batch {
     float evaluate(const float *w, const float *x, const float *y, bool fit) {
         // Valid convolutions. Ignore incomplete history on the left of a crop.
         std::memset(head,0,sizeof(head));
-        for(int c=0;c<3;c++)
+        for(int c=0;c<C;c++)
             for(int t=0;t<T;t++) r[0][c][t]=w[c]*x[t];
 
         int start=0;
         for(int l=0;l<14;l++) {
-            const float *u=w+3+45*l;
+            const float *u=w+C+Layer*l;
             start+=2*D[l];
-            for(int c=0;c<3;c++) {
-                for(int t=start;t<T;t++) a[l][c][t]=u[27+c]+x[t]*u[30+c];
-                for(int j=0;j<3;j++) for(int k=0;k<3;k++) {
+            for(int c=0;c<C;c++) {
+                for(int t=start;t<T;t++) a[l][c][t]=u[Bias+c]+x[t]*u[Mixin+c];
+                for(int j=0;j<C;j++) for(int k=0;k<3;k++) {
                     int off=(2-k)*D[l];
-                    float coeff=u[9*c+3*j+k];
+                    float coeff=u[3*(C*c+j)+k];
                     for(int t=start;t<T;t++) a[l][c][t]+=r[l][j][t-off]*coeff;
                 }
                 for(int t=start;t<T;t++) {
@@ -57,19 +60,22 @@ struct alignas(64) Batch {
                     head[c][t]+=z;
                 }
             }
-            for(int c=0;c<3;c++) for(int t=start;t<T;t++)
-                r[l+1][c][t]=r[l][c][t]+u[42+c]+a[l][0][t]*u[33+c*3]
-                            +a[l][1][t]*u[34+c*3]+a[l][2][t]*u[35+c*3];
+            for(int c=0;c<C;c++) for(int t=start;t<T;t++) {
+                float v=r[l][c][t]+u[Offset+c]+a[l][0][t]*u[Matrix+c*C]
+                            +a[l][1][t]*u[Matrix+1+c*C];
+                if constexpr(C==3) v+=a[l][2][t]*u[Matrix+2+c*C];
+                r[l+1][c][t]=v;
+            }
         }
-        for(int t=Skip;t<T;t++) pred[t]=w[657];
-        for(int c=0;c<3;c++) for(int k=0;k<8;k++)
+        for(int t=Skip;t<T;t++) pred[t]=w[N-2];
+        for(int c=0;c<C;c++) for(int k=0;k<8;k++)
             for(int t=Skip;t<T;t++) pred[t]+=head[c][t-7+k]*w[Head+c*8+k];
 
         float se=0,energy=0;
         NF_REDUCE
         for(int t=Skip;t<T;t++) {
-            float e=pred[t]*w[658]-y[t];
-            dy[t]=e*w[658];
+            float e=pred[t]*w[N-1]-y[t];
+            dy[t]=e*w[N-1];
             se+=e*e;
             energy+=y[t]*y[t];
         }
@@ -83,8 +89,8 @@ struct alignas(64) Batch {
         float sum=0;
         NF_REDUCE
         for(int t=Skip;t<T;t++) sum+=dy[t];
-        g[657]=sum;
-        for(int c=0;c<3;c++) for(int k=0;k<8;k++) {
+        g[N-2]=sum;
+        for(int c=0;c<C;c++) for(int k=0;k<8;k++) {
             int ix=Head+c*8+k;
             float s=0, coeff=w[ix];
             NF_REDUCE
@@ -97,36 +103,37 @@ struct alignas(64) Batch {
 
         // Backpropagate the skip sum, 1x1 residual, LeakyReLU and three taps.
         for(int l=13;l>=0;l--) {
-            const float *u=w+3+45*l;
-            float *v=g.data()+3+45*l;
-            for(int c=0;c<3;c++) {
+            const float *u=w+C+Layer*l;
+            float *v=g.data()+C+Layer*l;
+            for(int c=0;c<C;c++) {
                 float bias=0,mixin=0;
                 NF_REDUCE
                 for(int t=start;t<T;t++) {
-                    float z=dh[c][t]+dr[0][t]*u[33+c]+dr[1][t]*u[36+c]+dr[2][t]*u[39+c];
+                    float z=dh[c][t]+dr[0][t]*u[Matrix+c]+dr[1][t]*u[Matrix+C+c];
+                    if constexpr(C==3) z+=dr[2][t]*u[Matrix+2*C+c];
                     float dz=a[l][c][t]<0?z*.01f:z;
                     da[c][t]=dz;
                     bias+=dz;
                     mixin+=dz*x[t];
                 }
-                v[27+c]=bias;
-                v[30+c]=mixin;
+                v[Bias+c]=bias;
+                v[Mixin+c]=mixin;
                 float p=0,q=0,s=0,b=0;
                 NF_REDUCE
                 for(int t=start;t<T;t++) {
                     float z=dr[c][t];
                     p+=z*a[l][0][t];
                     q+=z*a[l][1][t];
-                    s+=z*a[l][2][t];
+                    if constexpr(C==3) s+=z*a[l][2][t];
                     b+=z;
                 }
-                v[33+c*3]=p;
-                v[34+c*3]=q;
-                v[35+c*3]=s;
-                v[42+c]=b;
+                v[Matrix+c*C]=p;
+                v[Matrix+1+c*C]=q;
+                if constexpr(C==3) v[Matrix+2+c*C]=s;
+                v[Offset+c]=b;
             }
-            for(int c=0;c<3;c++) for(int j=0;j<3;j++) for(int k=0;k<3;k++) {
-                int off=(2-k)*D[l], ix=9*c+3*j+k;
+            for(int c=0;c<C;c++) for(int j=0;j<C;j++) for(int k=0;k<3;k++) {
+                int off=(2-k)*D[l], ix=3*(C*c+j)+k;
                 float coeff=u[ix], s=0;
                 NF_REDUCE
                 for(int t=start;t<T;t++) {
@@ -137,7 +144,7 @@ struct alignas(64) Batch {
             }
             start-=2*D[l];
         }
-        for(int c=0;c<3;c++) {
+        for(int c=0;c<C;c++) {
             float s=0;
             NF_REDUCE
             for(int t=0;t<T;t++) s+=x[t]*dr[c][t];
@@ -209,25 +216,24 @@ public:
     }
 };
 
-void initialize(Weights& w) {
+static void initialize(Weights& w) {
     std::mt19937 rng(19);
     auto random=[&](float p) { return (float(rng()%2000000)*1.e-6f-1.f)*p; };
-    for(int i=0;i<3;i++) w[i]=random(1);
+    for(int i=0;i<C;i++) w[i]=random(1);
     for(int l=0;l<14;l++) {
-        auto u=w.data()+3+45*l;
-        for(int k=0;k<27;k++) u[k]=random(.45f);
-        for(int k=27;k<30;k++) u[k]=random(.06f);
-        for(int k=30;k<33;k++) u[k]=random(.95f);
-        for(int k=33;k<42;k++) u[k]=random(.7f);
-        for(int k=42;k<45;k++) u[k]=random(.06f);
+        auto u=w.data()+C+Layer*l;
+        for(int k=0;k<Bias;k++) u[k]=random(.45f);
+        for(int k=Bias;k<Mixin;k++) u[k]=random(.06f);
+        for(int k=Mixin;k<Matrix;k++) u[k]=random(.95f);
+        for(int k=Matrix;k<Offset;k++) u[k]=random(.7f);
+        for(int k=Offset;k<Layer;k++) u[k]=random(.06f);
     }
-    for(int i=Head;i<657;i++) w[i]=random(.15f);
-    w[657]=0;
-    w[658]=.01f;
-}
+    for(int i=Head;i<N-2;i++) w[i]=random(.15f);
+    w[N-2]=0;
+    w[N-1]=.01f;
 }
 
-void train(const float *x, const float *y, int count, float *w, int steps,
+static void fit(const float *x, const float *y, int count, float *w, int steps,
            const std::function<void(int,float)>& progress) {
     if(!x || !y || !w || count<30*Hz || steps<1 || steps>100000)
         throw std::runtime_error("Duração ou treino inválido");
@@ -290,5 +296,16 @@ void train(const float *x, const float *y, int count, float *w, int steps,
         }
     }
     std::copy(best.begin(),best.end(),w);
+}
+};
+}
+
+void train(const float *x,const float *y,int count,float *w,int steps,
+           const std::function<void(int,float)>& progress) {
+    Trainer<3>::fit(x,y,count,w,steps,progress);
+}
+void trainDrive(const float *x,const float *y,int count,float *w,int steps,
+                const std::function<void(int,float)>& progress) {
+    Trainer<2>::fit(x,y,count,w,steps,progress);
 }
 }

@@ -39,9 +39,13 @@ public class DriveTest {
         Path d=Paths.get(args[0]);
         byte[] raw=Files.readAllBytes(Paths.get(args[1]));
         Nam source=ImportNam.parse(raw,"PEDAL.nam");
-        Nam drive=new Nam(source.values(),"PEDAL",DRIVE);
+        boolean light=source.kind==LIGHT;
+        Nam.Kind kind=light?LIGHT:DRIVE;
+        Install.Target first=light?Install.Target.L1:Install.Target.D1;
+        if(light) try(InputStream in=new FileInputStream("../../release/g1x-drive328.bin")) { Nam.loadLight(in); }
+        Nam drive=new Nam(source.values(),"PEDAL",kind);
         String mode=args[2];
-        if(mode.equals("next")) { byte[] w=drive.values(); w[0]^=1; drive=new Nam(w,"PEDAL",DRIVE); }
+        if(mode.equals("next")) { byte[] w=drive.values(); w[0]^=1; drive=new Nam(w,"PEDAL",kind); }
         if(mode.equals("library")) { library(d,raw); return; }
         Trial port=new Trial();
         boolean fail=Arrays.asList("occupied","storage","damaged","patch","duplicateAmp","wrongGroup").contains(mode);
@@ -50,20 +54,22 @@ public class DriveTest {
             new Install(query,d.toFile()).run(port,s->{});
             Rack rack=query.result;
             if(mode.equals("remove") || mode.equals("patch") || mode.equals("damaged")) {
-                rack.select(rack.installed.get(Install.Target.D1));
+                rack.select(rack.installed.get(first));
             } else if(mode.equals("restore")) {
-                for(Rack.Item item:rack.copies) if(item.t==Install.Target.D1) rack.select(item);
+                for(Rack.Item item:rack.copies) if(item.t==first) rack.select(item);
             } else if(mode.equals("mixed") || mode.equals("full")) {
                 int n=mode.equals("full")?4:1;
                 for(int i=0;i<n;i++) {
                     byte[] w=drive.values(); w[0]^=i;
-                    rack.add(new Nam(w,"PEDAL",DRIVE));
-                    w[0]^=8; rack.add(new Nam(w,"TEST",AMP));
+                    rack.add(new Nam(w,"PEDAL",kind));
+                    if(light) w=ImportNam.parse(Files.readAllBytes(Paths.get(args[3])),"TEST.nam").values();
+                    w[0]^=(byte)(8+i*8);
+                    rack.add(new Nam(w,"TEST",AMP));
                 }
             } else {
                 Nam pick=mode.equals("duplicateAmp")?source:drive;
                 int slot=Install.available(rack.info,pick.kind);
-                check(slot==(mode.equals("next")?2:pick.kind.first));
+                check(slot==((mode.equals("next") || (light && mode.equals("duplicateAmp")))?2:pick.kind.first));
                 Install install=new Install(pick,slot,rack.info.hash,d.toFile());
                 install.run(port,s->{});
                 check(install.verified && !fail);
@@ -73,8 +79,8 @@ public class DriveTest {
             Install install=new Install(action,d.toFile());
             install.run(port,s->{});
             check(install.verified && !fail);
-            if(mode.equals("full")) for(Nam.Kind kind:Nam.Kind.values())
-                check(Install.available(action.result.info,kind)==0);
+            if(mode.equals("full")) for(Nam.Kind k:new Nam.Kind[]{AMP,kind})
+                check(Install.available(action.result.info,k)==0);
         } catch(IOException e) {
             if(!fail) throw e;
             System.err.println(mode+" • "+e.getMessage());

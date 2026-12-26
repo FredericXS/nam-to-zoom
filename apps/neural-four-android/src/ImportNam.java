@@ -8,7 +8,7 @@ import static io.github.fredericxs.neuralfour.Four.ensure;
 
 final class ImportNam {
     private static void require(boolean test) throws IOException {
-        ensure(test,"A captura precisa de conversão para Compact de 3 canais a 44,1 kHz");
+        ensure(test,"A captura precisa de conversão para Compact de 2 ou 3 canais a 44,1 kHz");
     }
     private static double number(Object value) throws IOException {
         require(value instanceof Number);
@@ -46,7 +46,9 @@ final class ImportNam {
             require(cfg.isNull("head") && cfg.isNull("condition_dsp") && Math.abs(number(cfg.opt("head_scale"))-.01)<1e-8);
             one(cfg,"in_channels");
             JSONObject l=single(cfg,"layers").getJSONObject(0);
-            is(l,"channels",3); is(l,"bottleneck",3); is(l,"input_size",1); is(l,"condition_size",1);
+            int ch=l.optInt("channels",0);
+            require(ch==2 || ch==3);
+            is(l,"channels",ch); is(l,"bottleneck",ch); is(l,"input_size",1); is(l,"condition_size",1);
             one(l,"groups_input"); one(l,"groups_input_mixin");
             JSONObject mix=l.getJSONObject("layer1x1"), head=l.getJSONObject("head");
             require(Boolean.TRUE.equals(mix.opt("active")) && Boolean.TRUE.equals(head.opt("bias")));
@@ -69,11 +71,12 @@ final class ImportNam {
                 }
             }
             JSONArray values=net.getJSONArray("weights");
-            require(values.length()==Nam.COUNT);
-            ByteBuffer weights=ByteBuffer.allocate(Nam.BYTES).order(ByteOrder.LITTLE_ENDIAN);
-            for(int i=0;i<Nam.COUNT;i++) weights.putFloat((float)number(values.get(i)));
+            int count=ch==2?Nam.LIGHT_COUNT:Nam.COUNT;
+            require(values.length()==count);
+            ByteBuffer weights=ByteBuffer.allocate(count*4).order(ByteOrder.LITTLE_ENDIAN);
+            for(int i=0;i<count;i++) weights.putFloat((float)number(values.get(i)));
             String label=name.replaceFirst("(?i)\\.nam$","").toUpperCase(java.util.Locale.ROOT).replaceAll("[^A-Z0-9]","");
-            return new Nam(weights.array(),label.isEmpty()?"AMP":label.substring(0,Math.min(label.length(),5)));
+            return new Nam(weights.array(),label.isEmpty()?"AMP":label.substring(0,Math.min(label.length(),5)),ch==2?Nam.Kind.LIGHT:Nam.Kind.AMP);
         } catch(IOException e) { throw e; }
         catch(Exception | StackOverflowError e) { throw new IOException("Use um .nam Compact ou N2ZBANK.ZD2 de um modelo"); }
     }

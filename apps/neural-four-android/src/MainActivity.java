@@ -133,17 +133,17 @@ public final class MainActivity extends Activity {
             button(summary,"Limpar seleção",false,v->{rack.changes.clear();rackNote="";layout();});
         } else button(summary,"Atualizar leitura",false,v->inventory());
         label(summary,"VXTB3 e efeitos Zoom protegidos",16,FG,true,20);
-        label(summary,"O VXTB3 fornece o código dos NAM. AMP e DRIVE têm posições próprias. Use apenas um NAM por patch.",14,DIM,false,6);
+        label(summary,"AMP e DRIVE usam 659 pesos. DRIVE 328 tem posições L1 a L4. A combinação com um AMP é experimental.",14,DIM,false,6);
         for(Install.Target t:rack.conflicts) label(summary,t.file+" • posição protegida",13,GOLD,false,8);
         add(body,new View(this),wide?dp(18):1,wide?1:dp(16),0,0);
         LinearLayout list=add(body,box(1),wide?0:MATCH_PARENT,WRAP_CONTENT,0,wide?1.2f:0);
         card(list);
         label(list,"Remover da Zoom",20,FG,true,0);
         label(list,rack.installed.isEmpty()?"Nenhum efeito removível.":"Marque apenas os efeitos que deseja retirar. Os patches salvos serão verificados antes da gravação.",14,DIM,false,6);
-        for(Nam.Kind kind:new Nam.Kind[]{Nam.Kind.AMP,Nam.Kind.DRIVE,null}) {
+        for(Nam.Kind kind:new Nam.Kind[]{Nam.Kind.AMP,Nam.Kind.DRIVE,Nam.Kind.LIGHT,null}) {
             boolean header=false;
             for(Rack.Item it:rack.installed.values()) if(it.t.kind()==kind) {
-                if(!header) label(list,kind==null?"CABINET":kind.name(),13,MINT,true,14);
+                if(!header) label(list,kind==null?"CABINET":kind.toString(),13,MINT,true,14);
                 header=true;
                 option(list,it.title+"   •   "+it.pages()+" B\n"+it.hash.substring(0,10),rack.changes.containsKey(it.t),v->toggle(it));
             }
@@ -155,7 +155,7 @@ public final class MainActivity extends Activity {
             boolean header=false;
             for(Library.Entry entry:entries) {
                 if(entry.nam.kind!=kind) continue;
-                if(!header) label(list,kind.name(),13,MINT,true,14);
+                if(!header) label(list,kind.toString(),13,MINT,true,14);
                 header=true;
                 Rack.Item pending=null,installed=null;
                 for(Rack.Item it:rack.installed.values()) if(entry.nam.hash.equals(it.weights)) installed=it;
@@ -317,8 +317,8 @@ public final class MainActivity extends Activity {
             namStatus="Escolha de uma a oito capturas por vez."; layout(); return;
         }
         new AlertDialog.Builder(this).setTitle("Categoria das capturas")
-            .setItems(new String[]{"Automática • AMP se faltar informação","AMP • Amplificador","DRIVE • Overdrive, distorção, fuzz ou boost"},
-                (d,i)->startImport(items,i==0?null:i==1?Nam.Kind.AMP:Nam.Kind.DRIVE))
+            .setItems(new String[]{"Automática • AMP se faltar informação","AMP • Amplificador","DRIVE • 659 pesos","DRIVE 328 • Leve, para testar com AMP"},
+                (d,i)->startImport(items,i==0?null:i==1?Nam.Kind.AMP:i==2?Nam.Kind.DRIVE:Nam.Kind.LIGHT))
             .setNegativeButton("Cancelar",null).show();
     }
     void startImport(java.util.ArrayList<Uri> items,Nam.Kind category) {
@@ -381,7 +381,7 @@ public final class MainActivity extends Activity {
             }).show();
     }
     void copyConversion() {
-        String summary="Neural Four 0.8.0 • Android "+Build.VERSION.RELEASE+" • "+Build.MODEL+"\n"+namStatus;
+        String summary="Neural Four 0.9.0 • Android "+Build.VERSION.RELEASE+" • "+Build.MODEL+"\n"+namStatus;
         if(selected!=null) summary+="\n"+selected.nam.kind+" • "+selected.nam.label+" • "+selected.rate+" Hz → 44100 Hz\n"
             +selected.profile()+" • "+selected.metrics()+"\nSHA256 pesos "+selected.nam.hash;
         getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("Neural Four",summary));
@@ -438,7 +438,7 @@ public final class MainActivity extends Activity {
             label(d,"02    Acompanhe a conversão",17,MINT,true,20);
             label(d,"O tablet prepara e confere o Compact. Uma captura já compatível entra direto na biblioteca.",15,DIM,false,4);
             label(d,"03    Instale via USB OTG",17,MINT,true,20);
-            label(d,"Confira a categoria AMP ou DRIVE e a posição antes de gravar.",15,DIM,false,4);
+            label(d,"Escolha AMP, DRIVE ou DRIVE 328. Confira a posição antes de gravar.",15,DIM,false,4);
             if(!namStatus.isEmpty()) button(d,"Copiar resultado",false,v->copyConversion());
             if(!wide) {
                 button(d,"Modo • "+mode.title+"  ▾",false,v->modes());
@@ -450,12 +450,19 @@ public final class MainActivity extends Activity {
         label(d,entry.nam.kind+"    /    COMPACT    /    "+entry.profile(),12,MINT,true,15).setLetterSpacing(.13f);
         label(d,entry.nam.label,34,FG,true,2);
         label(d,entry.source,14,DIM,false,0);
-        label(d,"Categoria na Zoom",15,FG,true,16);
-        LinearLayout types=add(d,box(0),MATCH_PARENT,WRAP_CONTENT,8,0);
-        tab(types,"AMP",entry.nam.kind==Nam.Kind.AMP,v->category(Nam.Kind.AMP));
-        add(types,new View(this),dp(8),1,0,0);
-        tab(types,"DRIVE",entry.nam.kind==Nam.Kind.DRIVE,v->category(Nam.Kind.DRIVE));
-        label(d,"Altera a próxima instalação. Use um NAM por patch. Dois NAM podem causar PROCESS OVERFLOW.",14,GOLD,false,8);
+        boolean light=entry.nam.kind==Nam.Kind.LIGHT;
+        if(light) {
+            label(d,"DRIVE 328  →  AMP",17,MINT,true,16);
+            label(d,"Carga declarada 90 + 150 = 240 • experimental",14,FG,false,5);
+            label(d,"Teste o drive sozinho primeiro. Depois, use apenas um AMP e deixe os outros três blocos vazios. Pode ocorrer PROCESS OVERFLOW.",14,GOLD,false,8);
+        } else {
+            label(d,"Categoria na Zoom",15,FG,true,16);
+            LinearLayout types=add(d,box(0),MATCH_PARENT,WRAP_CONTENT,8,0);
+            tab(types,"AMP",entry.nam.kind==Nam.Kind.AMP,v->category(Nam.Kind.AMP));
+            add(types,new View(this),dp(8),1,0,0);
+            tab(types,"DRIVE",entry.nam.kind==Nam.Kind.DRIVE,v->category(Nam.Kind.DRIVE));
+            label(d,"Para testar dois NAM, importe o .nam original do pedal e escolha DRIVE 328. A versão de 659 pesos continua na biblioteca.",14,DIM,false,8);
+        }
         LinearLayout actions=add(d,box(0),MATCH_PARENT,WRAP_CONTENT,16,0);
         tab(actions,"Renomear",false,v->rename());
         add(actions,new View(this),dp(8),1,0,0);
@@ -465,13 +472,13 @@ public final class MainActivity extends Activity {
         label(info,entry.esr<0?"Importação direta":"Conversão aprovada",16,MINT,true,0);
         label(info,entry.metrics(),15,FG,true,6);
         if(entry.esr>=0) label(info,"Teste sintético de 9 s  •  ESR ≤ 5%  •  Correlação ≥ 0,95",13,DIM,false,6);
-        label(info,(entry.rate==48000?"48 → ":"")+"44,1 kHz  •  659 pesos  •  "+entry.nam.hash.substring(0,10),13,DIM,false,6);
+        label(info,(entry.rate==48000?"48 → ":"")+"44,1 kHz  •  "+(entry.nam.kind.bytes()/4)+" pesos  •  "+entry.nam.hash.substring(0,10),13,DIM,false,6);
         label(d,"Zoom G1X FOUR",20,FG,true,20);
         if(result==null) {
             label(d,"Conecte a pedaleira por OTG. A consulta é somente leitura.",15,DIM,false,5);
             button(d,"Consultar pedaleira",true,v->{afterQuery=true; scan(null);});
-        } else if(!result.nam || result.free<Install.AMP_MIN) {
-            label(d,"A instalação exige o VXTB3 e 36.810 bytes livres.",15,GOLD,false,8);
+        } else if(!result.nam || result.free<entry.nam.kind.minimum()) {
+            label(d,"A instalação exige o VXTB3 e "+entry.nam.kind.minimum()+" bytes livres.",15,GOLD,false,8);
         } else {
             int slot=Install.available(result,entry.nam.kind);
             if(slot==0) label(d,"As quatro posições de "+entry.nam.kind+" estão ocupadas.",14,GOLD,false,8);
@@ -484,6 +491,8 @@ public final class MainActivity extends Activity {
         button(d,"Retirar da biblioteca",false,v->removeCapture());
     }
     @Override public void onCreate(Bundle b) {super.onCreate(b);
+        try(InputStream in=getAssets().open("drive328.bin")) { Nam.loadLight(in); }
+        catch(IOException e) { namStatus="DRIVE 328 indisponível • "+e.getMessage(); }
         originalsPanel=new StockPanel(this);
         library=new Library(getNoBackupFilesDir());
         mode=Library.Mode.valueOf(getPreferences(0).getString("mode","FAST"));
@@ -521,7 +530,7 @@ public final class MainActivity extends Activity {
         add(top,logo,dp(40),dp(40),0,0);
         TextView brand=label(top,"   Neural Four",21,FG,true,0);
         brand.setLayoutParams(new LinearLayout.LayoutParams(0,WRAP_CONTENT,1));
-        TextView badge=label(top,writing?"GRAVANDO":batch!=null?"CONVERTENDO":result!=null?"G1X FOUR  •  USB":"0.8.0",11,writing?GOLD:MINT,true,0);
+        TextView badge=label(top,writing?"GRAVANDO":batch!=null?"CONVERTENDO":result!=null?"G1X FOUR  •  USB":"0.9.0",11,writing?GOLD:MINT,true,0);
         badge.setLayoutParams(new LinearLayout.LayoutParams(WRAP_CONTENT,WRAP_CONTENT));
         badge.setLetterSpacing(.10f); badge.setBackground(shape(TINT,20));
         badge.setPadding(dp(13),dp(8),dp(13),dp(8));
@@ -543,7 +552,7 @@ public final class MainActivity extends Activity {
         }
         if(!device && !busy && !blocked) {
             studio(page,wide);
-            label(page,"Neural Four  0.8.0     /     NAM Core  •  G1X FOUR 2.00",12,DIM,false,18);
+            label(page,"Neural Four  0.9.0     /     NAM Core  •  G1X FOUR 2.00",12,DIM,false,18);
             setContentView(scroll); return;
         }
         LinearLayout body=add(page,box(wide?0:1),MATCH_PARENT,WRAP_CONTENT,20,0);
@@ -600,7 +609,7 @@ public final class MainActivity extends Activity {
         label(right,"Catálogo de efeitos",23,FG,true,0);
         stats=label(right,"",16,DIM,false,8);
         catalogue=add(right,box(1),MATCH_PARENT,WRAP_CONTENT,12,0);
-        label(page,"Neural Four  0.8.0     /     Teste local para firmware 2.00",12,DIM,false,18);
+        label(page,"Neural Four  0.9.0     /     Teste local para firmware 2.00",12,DIM,false,18);
         setContentView(scroll); refresh();
     }
     class Pedal extends View {
@@ -755,8 +764,9 @@ public final class MainActivity extends Activity {
         Install job=new Install(capture,slot,result.hash,getNoBackupFilesDir());
         AlertDialog dialog=new AlertDialog.Builder(this)
             .setTitle("Adicionar "+job.title())
-            .setMessage("Compact • 18.560 bytes • "+capture.hash.substring(0,12)+"\n\n"
-                +"Adiciona um NAM ao catálogo sem substituir os anteriores. Use um NAM por patch. "
+            .setMessage("Compact • "+capture.kind.length()+" bytes • "+capture.hash.substring(0,12)+"\n\n"
+                +"Adiciona um NAM ao catálogo sem substituir os anteriores. Teste o novo efeito sozinho primeiro. "
+                +(capture.kind==Nam.Kind.LIGHT?"A carga de 90 é estimada. O par com AMP ainda pode causar sobrecarga. ":"")
                 +"Esta instalação é experimental. Uma falha pode impedir a inicialização, sem recuperação garantida.\n\n"
                 +"Use um patch original, AUTO SAVE desligado, volume baixo e alimentação estável. "
                 +"Não feche o app nem desconecte o USB.\n\nDigite INSTALAR NAM para autorizar.")
@@ -804,7 +814,7 @@ public final class MainActivity extends Activity {
         }
         busy=true; writing=job!=null && !job.query(); failed=false; done=false; result=null;
         detail="Mantenha o app aberto e o USB conectado.";
-        report="Neural Four 0.8.0 • Android "+Build.VERSION.RELEASE+" • "+Build.MODEL;
+        report="Neural Four 0.9.0 • Android "+Build.VERSION.RELEASE+" • "+Build.MODEL;
         if(job!=null) report+="\n"+job.description();
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         layout();
@@ -854,7 +864,7 @@ public final class MainActivity extends Activity {
             if(done) { cabinet=null; wavStatus=""; }
         }
         if(done && job.slot>0) {
-            namStatus=job.title()+" instalado. Use um NAM por patch.";
+            namStatus=job.title()+" instalado. Teste o novo efeito sozinho primeiro.";
             select(null);
         }
         if(afterQuery && r!=null && job==null && selected!=null) device=false;

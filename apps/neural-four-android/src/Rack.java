@@ -25,7 +25,7 @@ final class Rack {
                 int slot=t.slot();
                 String name=new String(bytes,100,11,StandardCharsets.US_ASCII).trim();
                 ensure(name.startsWith(t.kind().prefix+slot+" "),"Identificação do NAM divergente");
-                Nam n=new Nam(Arrays.copyOfRange(bytes,Nam.OFFSET,Nam.OFFSET+Nam.BYTES),name.substring(3),t.kind());
+                Nam n=new Nam(Arrays.copyOfRange(bytes,t.kind().offset(),t.kind().offset()+t.kind().bytes()),name.substring(3),t.kind());
                 ensure(Arrays.equals(bytes,n.build(vx,slot,t.id)),"NAM diferente do modelo verificado");
                 weights=n.hash; title=t.kind()+" • "+name;
             }

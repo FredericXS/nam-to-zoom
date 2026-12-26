@@ -17,6 +17,6 @@ else
 fi
 bash teacher_build.sh "$CXX" "$objects" "${NAM_CORE:-$objects/core}"
 dsp=../../../dsp/nam_a2_compact
-"$CXX" "${flags[@]}" -I"$dsp" -x c++ convert.cpp train.cpp "$dsp/compact_pair.c" -x none \
+"$CXX" "${flags[@]}" -I"$dsp" -x c++ convert.cpp train.cpp "$dsp/compact_pair.c" "$dsp/drive_pair.c" -x none \
     "$objects"/nf_*.o "${link[@]}" -o "$out/libneuralfour.so"
 cat ../../../LICENSE "$objects/NOTICE.txt" > "$out/NOTICE.txt"

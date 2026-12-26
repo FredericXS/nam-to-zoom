@@ -11,7 +11,6 @@ import static io.github.fredericxs.neuralfour.Four.Request.*;
 
 /** Shared FOUR file session for the installer and the custom effect manager. */
 final class Install {
-    static final int AMP_MIN=36810;
     private final Nam amp;
     final int slot;
     static int available(Result r,Nam.Kind kind) {
@@ -76,6 +75,10 @@ final class Install {
         D2("N2ZDR2.ZD2",Nam.Kind.DRIVE.id(2),READ_D2,CHECK_D2,Nam.LENGTH),
         D3("N2ZDR3.ZD2",Nam.Kind.DRIVE.id(3),READ_D3,CHECK_D3,Nam.LENGTH),
         D4("N2ZDR4.ZD2",Nam.Kind.DRIVE.id(4),READ_D4,CHECK_D4,Nam.LENGTH),
+        L1("N2ZLT1.ZD2",Nam.Kind.LIGHT.id(1),READ_L1,CHECK_L1,Nam.LIGHT_LENGTH),
+        L2("N2ZLT2.ZD2",Nam.Kind.LIGHT.id(2),READ_L2,CHECK_L2,Nam.LIGHT_LENGTH),
+        L3("N2ZLT3.ZD2",Nam.Kind.LIGHT.id(3),READ_L3,CHECK_L3,Nam.LIGHT_LENGTH),
+        L4("N2ZLT4.ZD2",Nam.Kind.LIGHT.id(4),READ_L4,CHECK_L4,Nam.LIGHT_LENGTH),
         INDEX("FLST_SEQ.ZT2",0,OPEN,CHECK_CAT,SIZE);
         final int id,length;
         final Request read,check;
@@ -84,7 +87,7 @@ final class Install {
             file=name; this.id=id; this.read=read; this.check=check; this.length=length;
         }
         Nam.Kind kind() {
-            for(Nam.Kind k:Nam.Kind.values()) if((id>>>24)==k.group) return k;
+            for(Nam.Kind k:Nam.Kind.values()) if((id>>>24)==k.group && k.accepts((id-k.base)>>>8)) return k;
             return null;
         }
         int slot() { return (id-kind().base)>>>8; }
@@ -280,7 +283,7 @@ final class Install {
             ensure(Cab.sha(old).equals(expected) && Arrays.equals(old,readIndex(port)),
                    "O catálogo mudou. Consulte novamente.");
             byte[] next=addEffect(old);
-            ensure(space(port.ask(SPACE))>=(amp==null?MINIMUM:AMP_MIN),"Espaço insuficiente");
+            ensure(space(port.ask(SPACE))>=(amp==null?MINIMUM:amp.kind.minimum()),"Espaço insuficiente");
             byte[] vx=confirmNam(port);
             Result before=parse(old);
             byte[] module=amp==null?cab.data():amp.build(vx,slot,target().id);

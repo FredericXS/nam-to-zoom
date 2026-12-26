@@ -3,18 +3,20 @@
 Fork experimental do [nam2zoom v1.2.3](https://github.com/freelender/nam-to-zoom/tree/v1.2.3).
 A branch `g1x-four` acrescenta suporte experimental à G1X FOUR com firmware 2.00.
 
-[Neural Four para Android](apps/neural-four-android/README.md) · [APK 0.8.0](release/NeuralFour-0.8.0.apk)
+[Neural Four para Android](apps/neural-four-android/README.md) · [APK 0.9.0](release/NeuralFour-0.9.0.apk)
 
 No Galaxy Tab S9 FE com Android 16, a conexão MIDI USB via OTG funcionou.
 Com três slots vazios, **NAM VXTB3 → IR Lite** funcionou na G1X FOUR
 sem PROCESS OVERFLOW. O gabinete longo IR CAB gerou sobrecarga com o mesmo
 amplificador. Os blocos AMP e CABINET são independentes.
 
-A versão 0.8.0 separa as capturas NAM em **AMP** e **DRIVE**. Cada categoria
-tem quatro posições adicionais. Na importação, selecione uma categoria ou
-use os metadados. Confira o destino antes de instalar. O primeiro teste de
-DRIVE na G1X ainda está pendente. Use um NAM por patch. Veja a
-[análise de dois NAM em série](docs/G1X-FOUR.md#dois-nam-em-série).
+A versão 0.9.0 acrescenta **DRIVE 328** para testar dois NAM em série.
+Em Capturas, importe o .nam original do overdrive e escolha **DRIVE 328**.
+A conversão treina um modelo menor e preserva as versões de 659 pesos.
+O par **DRIVE 328 → AMP** declara carga 240 e passou em ensaios de áudio
+no computador. A validação física está pendente. Confira o
+[roteiro de teste](apps/neural-four-android/README.md#drive-328)
+e a [análise técnica](docs/G1X-FOUR.md#dois-nam-em-série).
 
 O app mantém **Efeitos → Originais Zoom**. Consulte os efeitos
 instalados, veja os patches que usam cada um, baixe os originais da Zoom e

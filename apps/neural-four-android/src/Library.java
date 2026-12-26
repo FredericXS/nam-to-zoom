@@ -47,11 +47,13 @@ final class Library {
             return new Entry(key,source,new Nam(nam.values(),label,nam.kind),rate,esr,cor,mode);
         }
         Entry categorize(Nam.Kind kind) throws IOException {
+            ensure(kind.bytes()==nam.kind.bytes(),"Reimporte o original para trocar o tamanho do modelo");
             return new Entry(key,source,new Nam(nam.values(),nam.label,kind),rate,esr,cor,mode);
         }
         byte[] export() throws JSONException {
+            int ch=nam.kind==Nam.Kind.LIGHT?2:3;
             JSONObject l=new JSONObject().put("input_size",1).put("condition_size",1)
-                .put("channels",3).put("bottleneck",3).put("groups_input",1).put("groups_input_mixin",1)
+                .put("channels",ch).put("bottleneck",ch).put("groups_input",1).put("groups_input_mixin",1)
                 .put("layer1x1",new JSONObject().put("active",true).put("groups",1))
                 .put("head1x1",new JSONObject().put("active",false).put("out_channels",1).put("groups",1))
                 .put("head",new JSONObject().put("out_channels",1).put("kernel_size",8).put("bias",true));
@@ -83,21 +85,22 @@ final class Library {
         if(!key.matches("[0-9a-f]{64}") || !target(key).isFile()) return null;
         byte[] saved;
         try(InputStream in=new FileInputStream(target(key))) { saved=Cab.bytes(in,8192); }
-        ensure(saved.length>64+Nam.BYTES,"Cópia incompleta");
+        ensure(saved.length>64+Nam.LIGHT_BYTES,"Cópia incompleta");
         byte[] raw=Arrays.copyOfRange(saved,64,saved.length);
         ensure(Cab.sha(raw).equals(new String(saved,0,64,StandardCharsets.US_ASCII)),"Cópia alterada");
         try(DataInputStream in=new DataInputStream(new ByteArrayInputStream(raw))) {
             ensure(key.equals(in.readUTF()),"Captura trocada");
             String name=in.readUTF(), label=in.readUTF();
             int hz=in.readInt(); double e=in.readDouble(),c=in.readDouble();
-            byte[] values=new byte[Nam.BYTES]; in.readFully(values);
+            boolean light=in.available()==Nam.LIGHT_BYTES+2;
+            byte[] values=new byte[light?Nam.LIGHT_BYTES:Nam.BYTES]; in.readFully(values);
             int code=in.read();
             ensure(code<Mode.values().length,"Modo inválido");
             Mode mode=code==-1?Mode.FAST:Mode.values()[code];
             // Versions through 0.7 either omit the mode or end immediately after it.
             int category=in.read();
-            ensure((category==-1 || category==1) && in.read()==-1,"Categoria inválida");
-            Nam.Kind kind=category==1?Nam.Kind.DRIVE:Nam.Kind.AMP;
+            ensure((light?category==2:category==-1 || category==1) && in.read()==-1,"Categoria inválida");
+            Nam.Kind kind=light?Nam.Kind.LIGHT:category==1?Nam.Kind.DRIVE:Nam.Kind.AMP;
             return new Entry(key,name,new Nam(values,label,kind),hz,e,c,mode);
         }
     }
@@ -119,8 +122,8 @@ final class Library {
             out.writeUTF(entry.key); out.writeUTF(entry.source); out.writeUTF(entry.nam.label);
             out.writeInt(entry.rate); out.writeDouble(entry.esr); out.writeDouble(entry.cor);
             out.write(entry.nam.values());
-            if(entry.mode!=Mode.FAST || entry.nam.kind==Nam.Kind.DRIVE) out.writeByte(entry.mode.ordinal());
-            if(entry.nam.kind==Nam.Kind.DRIVE) out.writeByte(1);
+            if(entry.mode!=Mode.FAST || entry.nam.kind!=Nam.Kind.AMP) out.writeByte(entry.mode.ordinal());
+            if(entry.nam.kind!=Nam.Kind.AMP) out.writeByte(entry.nam.kind==Nam.Kind.LIGHT?2:1);
         }
         byte[] bytes=buffer.toByteArray();
         File tmp=File.createTempFile("new-",".tmp",dir);

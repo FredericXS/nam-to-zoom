@@ -1,7 +1,7 @@
 #include "excitation.h"
 #include "teacher.h"
 #include "train.h"
-#include "compact_pair.h"
+#include "drive_pair.h"
 #include <jni.h>
 #include <array>
 #include <stdexcept>
@@ -54,14 +54,14 @@ void guard(const Signal& y) {
 
 // Use the actual two-sample kernel compiled for the pedal. No audio or IR
 // is saved. The final 9 seconds are not used for fitting or model selection.
-std::array<double,2> score(const Signal& x,const Signal& y,const Weights& w) {
+std::array<double,2> score(const Signal& x,const Signal& y,const Weights& w,bool drive) {
     CompactPairState state{};
     float history[PAIR_HISTORY_FLOATS]={};
     double sx=0,sy=0,xx=0,xy=0,yy=0,err=0;
     const int start=int(x.size())-test;
     for(int i=start-1644;i<int(x.size());i+=2) {
         float out[2];
-        compact_process_pair(w.data(),history,&state,x[i],x[i+1],out,out+1);
+        (drive?drive_process_pair:compact_process_pair)(w.data(),history,&state,x[i],x[i+1],out,out+1);
         for(int j=0;j<2;j++) {
             double a=out[j], b=y[i+j];
             if(!std::isfinite(a) || std::abs(a)>=8)
@@ -83,7 +83,9 @@ extern "C" JNIEXPORT jdoubleArray JNICALL
 Java_io_github_fredericxs_neuralfour_Converter_distill(JNIEnv* env,jobject self,jstring file,
                                                        jint hz,jint mode,jbyteArray result) {
     try {
-        if(mode<0 || mode>2 || (hz!=44100 && hz!=48000) || !file || !result || env->GetArrayLength(result)!=PAIR_WEIGHTS*4)
+        const int bytes=result?env->GetArrayLength(result):0;
+        const bool drive=bytes==DRIVE_WEIGHTS*4;
+        if(mode<0 || mode>2 || (hz!=44100 && hz!=48000) || !file || (!drive && bytes!=PAIR_WEIGHTS*4))
             throw std::runtime_error("Entrada incompatível");
         auto type=env->GetObjectClass(self);
         auto progress=env->GetMethodID(type,"progress","(IIF)Z");
@@ -111,15 +113,15 @@ Java_io_github_fredericxs_neuralfour_Converter_distill(JNIEnv* env,jobject self,
         guard(y);
         Weights w{};
         report(2,0);
-        train(x.data(),y.data(),int(x.size()),w.data(),steps[mode],[&](int p,float esr){report(2,p,esr);});
+        (drive?trainDrive:train)(x.data(),y.data(),int(x.size()),w.data(),steps[mode],[&](int p,float esr){report(2,p,esr);});
         report(3,0);
-        auto quality=score(x,y,w);
+        auto quality=score(x,y,w,drive);
         report(3,100);
         jdoubleArray scores=env->NewDoubleArray(2);
         if(!scores) return nullptr;
         env->SetDoubleArrayRegion(scores,0,2,quality.data());
         if(quality[0]<=.05 && quality[1]>=.95)
-            env->SetByteArrayRegion(result,0,sizeof(w),reinterpret_cast<const jbyte*>(w.data()));
+            env->SetByteArrayRegion(result,0,bytes,reinterpret_cast<const jbyte*>(w.data()));
         return scores;
     } catch(const std::exception& e) {
         if(!env->ExceptionCheck()) env->ThrowNew(env->FindClass("java/io/IOException"),e.what());

@@ -13,7 +13,9 @@ from .g1x import amp_icon, catalogue_entries
 CAB_NAME, CAB_ID = "N2ZCAB.ZD2", 0x05001787
 LITE_NAME, LITE_ID = "N2ZLIT.ZD2", 0x05001887
 # FOUR group name, opaque group tag and INFO category fields.
-GROUPS = {4: (b"AMP", bytes.fromhex("f80040"), b"AMPAMP"),
+DRIVE_NAME, DRIVE_ID = "N2ZLT1.ZD2", 0x03002187
+GROUPS = {3: (b"DRIVE", bytes.fromhex("ae0158"), b"DRVDRIVE"),
+          4: (b"AMP", bytes.fromhex("f80040"), b"AMPAMP"),
           5: (b"CABINET", bytes.fromhex("ff4000"), b"CABCAB.")}
 TARGET = 2  # FOUR only. Do not advertise compatibility with other devices.
 
@@ -83,14 +85,16 @@ def module(manifest):
     build = manifest.parent / "build"
     filename = cfg["filename"] + ".ZD2"
     original = parse_zd2_bytes((build / filename).read_bytes())
-    amp = filename == BANK_NAME
+    drive = filename == DRIVE_NAME
+    amp = drive or filename == BANK_NAME
     lite = filename == LITE_NAME
-    group = 4 if amp else 5
+    group = 3 if drive else 4 if amp else 5
     require(original.checksum_valid and original.target == 0x90 and original.version == "0.01"
-            and original.group == group and original.effect_id == (BANK_ID if amp else LITE_ID if lite else CAB_ID)
-            and original.dspload == (150 if amp else 48 if lite else 120)
+            and original.group == group and original.effect_id == (DRIVE_ID if drive else BANK_ID if amp else LITE_ID if lite else CAB_ID)
+            and original.dspload == (90 if drive else 150 if amp else 48 if lite else 120)
             and (not lite or (original.name == "IR Lite" and cfg["const_blob"]["words"] == 512))
-            and filename == (BANK_NAME if amp else LITE_NAME if lite else CAB_NAME), "Unexpected intermediate module")
+            and (not drive or (cfg["name"]=="DRV MODEL" and cfg["const_blob"]["words"]==328))
+            and filename == (DRIVE_NAME if drive else BANK_NAME if amp else LITE_NAME if lite else CAB_NAME), "Unexpected intermediate module")
     blob = bytearray(original.data_chunk.data)
     elf = ELFFile(io.BytesIO(blob))
     text = elf.get_section_by_name(".text")
@@ -128,7 +132,7 @@ def module(manifest):
     struct.pack_into("<I", raw, 12, TARGET)
     if amp:
         display = cfg["g1x"]["display"].encode("ascii")
-        require(re.fullmatch(rb"NAM [A-Za-z0-9_-]{1,5}", display), "Invalid NAM name")
+        require((display == b"L1 DRIVE" if drive else re.fullmatch(rb"NAM [A-Za-z0-9_-]{1,5}", display)), "Invalid NAM name")
         raw[100:111] = display.ljust(11, b"\0")
         blob[data_start+56:data_start+68] = display.ljust(12, b"\0")
     raw[111:122] = category.ljust(11, b"\0")
@@ -167,7 +171,7 @@ def module(manifest):
                  sha256=sha256(raw).hexdigest(), file_bytes=len(raw), text_bytes=text.data_size,
                  constants_bytes=const.data_size, local_frame_bytes=stack,
                  state_with_guard_bytes=132, coefficient_table_bytes=64,
-                 history_bytes=pair_history_bytes("compact") if amp else len(data),
+                 history_bytes=13384 if drive else pair_history_bytes("compact") if amp else len(data),
                  declared_load=result.dspload, loop_intervals=intervals,
                  payload_sha256=sha256(data).hexdigest())
     return bytes(raw), stats

@@ -11,7 +11,7 @@ religar. Esse resultado vale para o módulo específico do teste.
 
 ## Biblioteca e conversão no Android
 
-O [Neural Four 0.8.0](../apps/neural-four-android/README.md) prepara originais
+O [Neural Four 0.9.0](../apps/neural-four-android/README.md) prepara originais
 no tablet em três modos e valida o Compact. O gerenciador instala e remove
 AMPs, drives e IRs personalizados, preservando o VXTB3. A seção separada
 **Originais Zoom** gerencia os efeitos nativos da G1X FOUR. Consulte o
@@ -20,6 +20,73 @@ antes de alterar o catálogo. A validação dessa seção ainda é de simulador.
 O procedimento abaixo continua restrito ao primeiro NAM no Windows.
 
 ## Dois NAM em série
+
+### DRIVE 328 na versão 0.9.0
+
+O DRIVE 328 usa a arquitetura Compact de dois canais internos com 14 camadas.
+São 2 pesos de entrada, 22 por camada e 18 na saída, totalizando 328.
+O treino e a retropropagação usam essa largura desde o início. A execução
+usa `drive_pair.c` tanto no teste da conversão quanto no callback C674x.
+A versão de 659 pesos continua nas categorias AMP e DRIVE.
+
+| Recurso | DRIVE 659 | DRIVE 328 | DRIVE 328 + AMP 659 |
+| --- | ---: | ---: | ---: |
+| Carga declarada no INFO | 150 | 90 | 240 |
+| Arquivo ZD2 em bytes | 18.560 | 13.485 | 32.045 |
+| Flash em páginas de 4.090 bytes | 20.450 | 16.360 | 36.810 |
+| Histórico em RAM, bytes | 20.076 | 13.384 | 33.460 |
+| Código .text em bytes | 10.880 | 7.200 | 18.080 |
+| Produtos lineares por amostra | 574 | 271 | 845 |
+
+O DRIVE 328 ocupa L1 a L4 no grupo 03, com IDs de 0x03002187 até 0x03002487,
+em passos de 0x100. O APK inclui um módulo sem pesos pessoais gerado com
+TI CGT 8.3.1 e o scaffold do StompHacks. O SHA-256 fixa esse módulo.
+A montagem local altera o ID, os dois nomes, os pesos e o CRC. O arquivo
+original do VXTB3 permanece intacto.
+
+**Estimativa de carga.** A proporção de produtos lineares dá aproximadamente
+71 unidades a partir das 150 do AMP. Reservei 90 para o experimento, incluindo
+margem para o custo fixo. Uma verificação independente dos arquivos assembly
+contou cerca de 877 pacotes de execução no laço residual do DRIVE 328 contra
+3.290 no AMP por par de amostras. O compilador escalonou as 14 camadas com
+intervalo de 58 ciclos no laço principal do DRIVE. A contagem exclui a saída,
+os controles, acessos com espera, cache e firmware. Esses cálculos não medem
+o consumo real nem demonstram que a G1X aceita a soma de 240.
+
+**Testes locais.** Em 131.072 amostras por ensaio a cascata DRIVE 328 → VXTB3
+reproduziu bit a bit duas passagens separadas, com sentinelas de memória e
+trocas de bypass. O núcleo de dois canais foi comparado à implementação
+escalar independente. O erro absoluto máximo foi menor que 0,000001 nos dois
+casos testados. No simulador, 12 cenários de transferência foram exercitados
+com cada tamanho de modelo. O tablet, o DSP real e um overdrive físico ainda
+precisam de validação.
+
+| Entrada de teste | Modo | ESR | Correlação | Resultado |
+| --- | --- | ---: | ---: | --- |
+| Saturação sintética LSTM | Rápido | 0,034% | 0,9998 | Aprovada |
+| Captura de amplificador a 48 kHz | Rápido | 5,25% | 0,9736 | Bloqueada |
+| Mesma captura | Equilibrado | 4,30% | 0,9784 | Aprovada |
+
+A fonte sintética é uma LSTM de uma camada e uma unidade com saturação.
+A captura de amplificador testa um modelo mais complexo. Os resultados
+não caracterizam a fidelidade para uma captura real de overdrive.
+
+**Reprodução local.** Use um diretório de saída novo, o SDK apontado por
+NAM2ZOOM_STOMPHACKS, o compilador TI e as dependências do projeto.
+AMP_BUILD é o diretório de compilação do VXTB3. O teste de áudio requer
+um DRIVE convertido e os pesos do AMP em float32 little-endian.
+
+```sh
+python tools/build_g1x_drive328.py "$OUT" --ti "$G1X_TI_CGT"
+cmp "$OUT/drive328.bin" release/g1x-drive328.bin
+python tests/drive328_schedule.py "$AMP_BUILD/amp.asm" "$OUT/build/drive.asm"
+python tests/dual_nam.py "$AMP_BUILD" /local/drive328.bin /local/amp.f32
+```
+
+O último comando recebe 1.312 bytes de pesos no segundo argumento.
+O módulo vazio gerado para o APK contém 13.485 bytes e não deve ser instalado diretamente.
+
+### Referência anterior de dois modelos de 659 pesos
 
 **Conclusão para a versão 0.8.0** — AMP e DRIVE podem coexistir no catálogo
 simulado. O uso simultâneo no mesmo patch tem alto risco de PROCESS OVERFLOW.
@@ -66,17 +133,16 @@ Para reproduzir na raiz do projeto em Linux, use a pasta que contém
 python tests/dual_nam.py /local/amp/build /local/drive.f32 /local/amp.f32
 ```
 
-### Próximo experimento de redução de custo
+### Cálculo de produtos lineares
 
-Uma hipótese é treinar apenas o DRIVE com dois canais internos e preservar o
+A versão 0.9.0 permite treinar apenas o DRIVE com dois canais internos e preservar o
 AMP de três canais. Com as mesmas 14 camadas, o número de multiplicações
 lineares por amostra do núcleo é `C + 14 × (4C² + C) + 8C + 1`, contando a
 projeção, convoluções, condicionamento, resíduos, saída e escala. Isso exclui
 ativações, controles, endereçamento e movimentação de dados. Com três canais
-são 574, com dois seriam 271. O par passaria de 1.148 para 845, queda teórica
+são 574, com dois seriam 271. O par passa de 1.148 para 845, queda teórica
 de 26,4% nesses produtos. A estimativa não se converte diretamente em carga
-INFO. A variante de 328 pesos ainda exige treino, validação de áudio em drives,
-implementação para o C674x e medição física. O APK mantém os 659 pesos atuais.
+INFO. A variante de 328 pesos ainda exige validação física.
 
 ## Teste restrito de um NAM
 

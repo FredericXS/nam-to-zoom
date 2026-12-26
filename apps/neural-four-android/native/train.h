@@ -9,4 +9,7 @@ namespace nf {
 // runs on the caller's thread with percentage and best tuning ESR.
 void train(const float *x, const float *y, int count, float *w, int steps,
            const std::function<void(int,float)>& progress);
+// Same contract as train, with exactly 328 floats for two channels.
+void trainDrive(const float *x,const float *y,int count,float *w,int steps,
+                const std::function<void(int,float)>& progress);
 }

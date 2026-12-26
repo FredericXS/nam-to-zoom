@@ -1,4 +1,4 @@
-"""Offline simulation. Args: stock catalogue, verified VXTB3 ZD2, a different Compact .nam, android-json.jar."""
+"""Offline simulation. Args: stock catalogue, verified VXTB3 ZD2, a different Compact .nam, android-json.jar, optional DRIVE 328 .nam."""
 from pathlib import Path
 import struct
 import subprocess
@@ -12,8 +12,11 @@ app=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(app.parents[1]/'tools'))
 from zd2 import parse_zd2_bytes
 stock,vx,compact,jar=map(lambda s:Path(s).resolve(),sys.argv[1:5])
+light=Path(sys.argv[5]).resolve() if len(sys.argv)>5 else None
 os.chdir(app)
 CAT,BANK,DRIVE='FLST_SEQ.ZT2','N2ZBANK.ZD2','N2ZDR1.ZD2'
+if light: DRIVE='N2ZLT1.ZD2'
+drive_id=0x03002187 if light else 0x03001d87
 def add(data,name,ident):
     pos=data.index(b'<<<\0'+bytes([ident>>24]))
     row=struct.pack('<13s5sBI3x',name.encode(),b'0.01',1,ident)
@@ -28,6 +31,9 @@ with tempfile.TemporaryDirectory() as tmp:
     cmd=['java','-cp',tmp+os.pathsep+str(jar),'io.github.fredericxs.neuralfour.DriveTest',tmp,compact]
     subprocess.run(cmd+['library'],check=True)
     print('Metadata, category override, export, legacy library and all modes OK')
+    if light:
+        cmd[-1]=light
+        template=Path('../../release/g1x-drive328.bin').read_bytes()
     for mode in ('add','next','mixed','full','duplicateAmp','occupied','storage','damaged','patch','remove','restore','wrongGroup'):
         files=dict(added if mode in ('duplicateAmp','damaged','patch','remove') else base)
         if mode=='occupied': files[DRIVE]=b'unknown'
@@ -35,9 +41,9 @@ with tempfile.TemporaryDirectory() as tmp:
         if mode=='wrongGroup':
             files[CAT]=before.replace(b'<<<\0\x03',b'<<<\0\x0a')
         if mode=='damaged':
-            d=bytearray(files[DRIVE]); d[566]^=1; files[DRIVE]=bytes(d)
+            d=bytearray(files[DRIVE]); d[670]^=1; files[DRIVE]=bytes(d)
         pedal=MockPedal(files,disk_available=12270 if mode=='storage' else 220860)
-        proc=subprocess.Popen(cmd+[mode],stdin=subprocess.PIPE,stdout=subprocess.PIPE)
+        proc=subprocess.Popen(cmd+[mode,compact],stdin=subprocess.PIPE,stdout=subprocess.PIPE)
         patches=0
         while True:
             hdr=proc.stdout.read(4)
@@ -54,7 +60,7 @@ with tempfile.TemporaryDirectory() as tmp:
                 raw=bytearray(512)
                 struct.pack_into('<4sIII',raw,0,b'PTCF',184,1,5)
                 struct.pack_into('<4sI',raw,56,b'EDTB',120)
-                if mode=='patch' and patches==49: struct.pack_into('<I',raw,64,0x03001d87<<1)
+                if mode=='patch' and patches==49: struct.pack_into('<I',raw,64,drive_id<<1)
                 b=bytes.fromhex('52006e45')+msg[4:10]+bytes([0,4])+bytes(fs.pack7(raw))+bytes(fs.crc32_tail(raw))
             else:
                 assert msg[3] in (0x52,0x53,0x60)
@@ -71,12 +77,19 @@ with tempfile.TemporaryDirectory() as tmp:
         if mode in ('add','mixed','full','next','restore'):
             expected=files[CAT]
             for name in sorted(set(pedal.files)-set(files)):
-                dr=name.startswith('N2ZDR')
+                dr=name.startswith(('N2ZDR','N2ZLT'))
                 n=int(name[5])
-                ident=(0x03001c87 if dr else 0x04001787)+(n<<8)
+                ident=(drive_id-256 if dr else 0x04001787)+(n<<8)
                 expected=add(expected,name,ident)
                 raw=pedal.files[name]; z=parse_zd2_bytes(raw)
                 assert z.checksum_valid and z.effect_id==ident and z.group==ident>>24
+                if light and dr:
+                    assert z.dspload==90 and z.group_name=='DRIVE' and z.name=='L%d PEDAL'%n
+                    assert z.target==2 and len(raw)==13485 and raw[8618:9930]!=bytes(1312)
+                    assert raw[7874:7886].rstrip(b'\0')==z.name.encode()
+                    for lo,hi in [(12,96),(111,7874),(7886,8618),(9930,len(raw))]:
+                        assert raw[lo:hi]==template[lo:hi]
+                    continue
                 assert z.dspload==150 and z.group_name==('DRIVE' if dr else 'AMP')
                 assert z.name==('D%d PEDAL'%n if dr else 'N%d TEST'%n)
                 assert raw[566:578].rstrip(b'\0')==(b'DRVDRIVE' if dr else b'AMPAMP')

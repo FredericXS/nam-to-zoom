@@ -2,19 +2,33 @@
  * on the pedal. This file is for offline compilation and callback replay. */
 #include <stdint.h>
 #include "sh_params.h"
+#ifdef G1X_DRIVE328
+#define COMPACT_CHANNELS 2
+#else
 #define COMPACT_CHANNELS 3
+#endif
 #include "compact_kernel.h"
 #include "compact_pair.h"
+#ifdef G1X_DRIVE328
+#include "drive_pair.c"
+#define pair_dilations drive_dilations
+#define compact_process_pair drive_process_pair
+#define NET_WORDS DRIVE_WEIGHTS
+#define NET_FLOATS DRIVE_HISTORY_FLOATS
+#else
+#define NET_WORDS PAIR_WEIGHTS
+#define NET_FLOATS PAIR_HISTORY_FLOATS
 #define G1X_INLINE_PAIR 1
 #pragma FUNC_ALWAYS_INLINE(compact_process_pair)
 #include "compact_pair.c"
+#endif
 
 #if SH_NUM_PARAMS != 4 || SH_FRAMES != 16 || SH_CH_B_OFFSET != SH_FRAMES
 #error Unexpected single-page model layout
 #endif
 
 #define ACTIVE_TAG 0x47315841u
-#define HISTORY_BYTES (PAIR_HISTORY_FLOATS * sizeof(float))
+#define HISTORY_BYTES (NET_FLOATS * sizeof(float))
 #define CLEAR_WORDS 512u
 
 typedef struct {
@@ -24,7 +38,7 @@ typedef struct {
     uint32_t span, cleared, warmed, tag;
 } AmpState;
 typedef char StateFits[(sizeof(AmpState) <= SH_STATE_BYTES) ? 1 : -1];
-extern const uint32_t N2ZBankWeights[PAIR_WEIGHTS];
+extern const uint32_t N2ZBankWeights[NET_WORDS];
 
 #ifdef __TI_COMPILER_VERSION__
 #pragma FUNC_ALWAYS_INLINE(safe)
@@ -39,6 +53,9 @@ static int positions_valid(const CompactPairState *net)
 {
     unsigned int i;
     for (i = 0; i < PAIR_LAYERS; ++i) {
+#ifdef G1X_DRIVE328
+        if (net->layer_pos[i] & 1u) return 0;
+#endif
         if (net->layer_pos[i] >= 2u * pair_dilations[i] + 2u)
             return 0;
     }
@@ -92,14 +109,14 @@ void SH_AUDIO_FN(void **instance, void **ctx)
     }
     history = (float *)base;
     if (s->tag != ACTIVE_TAG || s->base != base || s->span != span ||
-        s->cleared > PAIR_HISTORY_FLOATS || s->warmed > COMPACT_RECEPTIVE_FIELD ||
+        s->cleared > NET_FLOATS || s->warmed > COMPACT_RECEPTIVE_FIELD ||
         !positions_valid(&s->net))
         restart(s, base, span);
 
     /* Bound initialization work per block. Preserve the dry signal in bypass. */
-    if (s->cleared < PAIR_HISTORY_FLOATS || s->warmed < COMPACT_RECEPTIVE_FIELD) {
-        if (s->cleared < PAIR_HISTORY_FLOATS) {
-            for (i = 0; i < CLEAR_WORDS && s->cleared < PAIR_HISTORY_FLOATS; ++i)
+    if (s->cleared < NET_FLOATS || s->warmed < COMPACT_RECEPTIVE_FIELD) {
+        if (s->cleared < NET_FLOATS) {
+            for (i = 0; i < CLEAR_WORDS && s->cleared < NET_FLOATS; ++i)
                 history[s->cleared++] = 0.0f;
         } else {
             for (i = 0; i < SH_FRAMES && s->warmed < COMPACT_RECEPTIVE_FIELD; i += 2) {
