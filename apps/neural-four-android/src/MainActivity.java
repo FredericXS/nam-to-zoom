@@ -66,7 +66,7 @@ public final class MainActivity extends Activity {
     @Override public void onCreate(Bundle b) {super.onCreate(b);
         File[] dirs=getNoBackupFilesDir().listFiles((dir,name)->name.startsWith("IR-"));
         if(dirs!=null) for(File d:dirs)
-            if(new File(d,"N2ZCAB.ZD2").isFile() && (saved==null || saved.lastModified()<d.lastModified())) saved=d;
+            if((new File(d,"N2ZCAB.ZD2").isFile() || new File(d,"N2ZLIT.ZD2").isFile()) && (saved==null || saved.lastModified()<d.lastModified())) saved=d;
         layout();}
     @Override public void onConfigurationChanged(Configuration c) {super.onConfigurationChanged(c); layout();}
     void layout() {
@@ -109,17 +109,27 @@ public final class MainActivity extends Activity {
         add(body,new View(this),wide?dp(20):1,wide?1:dp(18),0,0);
         LinearLayout right=add(body,box(1),wide?0:MATCH_PARENT,WRAP_CONTENT,0,wide?1.2f:0);
         card(right);
-        label(right,"IR CAB",23,FG,true,0);
-        label(right,"Gabinete independente  •  WAV mono",15,MINT,true,4);
-        if(!wavStatus.isEmpty()) label(right,wavStatus,15,cabinet!=null?FG:GOLD,false,10);
-        if(!busy && !blocked && (result==null || !result.cab)) {
+        boolean useLite=result!=null && result.cab;
+        label(right,useLite?"IR Lite":"IR CAB",23,FG,true,0);
+        label(right,useLite?"CABINET  •  Para usar com o VXTB3":"Gabinete independente  •  WAV mono",15,MINT,true,4);
+        if(useLite && result.lite) {
+            label(right,"Use NAM VXTB3 → IR Lite. Deixe IR CAB e outros efeitos fora do patch.",16,FG,true,8);
+        }
+        if(!busy && (!useLite || !result.lite) && !wavStatus.isEmpty()) label(right,wavStatus,15,cabinet!=null?FG:GOLD,false,10);
+        if(!busy && !blocked && useLite && !result.lite && cabinet!=null && cabinet.lite()) {
+            label(right,"Adiciona uma opção curta. O IR CAB original permanece disponível.",14,DIM,false,8);
+            if(result.free>=Install.MINIMUM)
+                button(right,"Revisar instalação do IR Lite",true,v->confirmInstall());
+            else label(right,"São necessários 28.630 bytes livres.",14,GOLD,false,8);
+        }
+        if(!busy && !blocked && !useLite) {
             button(right,cabinet==null?"Escolher WAV":"Trocar WAV",false,v->{
                 Intent picker=new Intent(Intent.ACTION_OPEN_DOCUMENT);
                 picker.addCategory(Intent.CATEGORY_OPENABLE);
                 picker.setType("*/*");
                 startActivityForResult(picker,80);
             });
-            if(cabinet!=null) {
+            if(cabinet!=null && !cabinet.lite()) {
                 if(result==null) label(right,"Consulte a pedaleira para verificar o catálogo.",14,DIM,false,10);
                 else if(result.nam && result.free>=Install.MINIMUM)
                     button(right,"Revisar instalação do IR",true,v->confirmInstall());
@@ -136,7 +146,7 @@ public final class MainActivity extends Activity {
         label(right,"Catálogo de efeitos",23,FG,true,0);
         stats=label(right,"",16,DIM,false,8);
         catalogue=add(right,box(1),MATCH_PARENT,WRAP_CONTENT,12,0);
-        label(page,"Neural Four  0.2.1     /     Teste local para firmware 2.00",12,DIM,false,18);
+        label(page,"Neural Four  0.3.0     /     Teste local para firmware 2.00",12,DIM,false,18);
         setContentView(scroll); refresh();
     }
     class Pedal extends View {
@@ -235,7 +245,8 @@ public final class MainActivity extends Activity {
         if(!"content".equals(uri.getScheme())) return;
         if(request==81 && saved!=null) {
             try(ZipOutputStream zip=new ZipOutputStream(getContentResolver().openOutputStream(uri))) {
-                for(String name:new String[]{"FLST_SEQ.ZT2","previsto.bin","N2ZCAB.ZD2"}) {
+                String target=new File(saved,"N2ZLIT.ZD2").isFile()?"N2ZLIT.ZD2":"N2ZCAB.ZD2";
+                for(String name:new String[]{"FLST_SEQ.ZT2","previsto.bin",target}) {
                     zip.putNextEntry(new ZipEntry(name));
                     try(InputStream in=new FileInputStream(new File(saved,name))) {
                         zip.write(Cab.bytes(in,20000));
@@ -270,21 +281,24 @@ public final class MainActivity extends Activity {
         layout();
     }
     void confirmInstall() {
-        if(busy || blocked || result==null || cabinet==null || result.cab) return;
+        if(busy || blocked || result==null || cabinet==null || result.lite || cabinet.lite()!=result.cab) return;
         EditText phrase=new EditText(this);
         phrase.setSingleLine(true);
-        phrase.setHint("INSTALAR IR");
+        String consent=cabinet.lite()?"INSTALAR LITE":"INSTALAR IR";
+        phrase.setHint(consent);
         AlertDialog dialog=new AlertDialog.Builder(this)
             .setTitle("Instalação experimental")
-            .setMessage(wavName+"\nIR CAB • 11.479 bytes\n\nGrava o gabinete e substitui o índice de efeitos. "
+            .setMessage(wavName+"\n"+cabinet.name()+" • "+cabinet.data().length+" bytes\n\n"
+                +(cabinet.lite()?"Adiciona IR Lite e mantém IR CAB. ":"Grava o gabinete. ")
+                +"Substitui o índice de efeitos. "
                 +"Uma falha pode impedir a inicialização, sem recuperação garantida. O áudio do IR ainda não foi validado.\n\n"
                 +"Use alimentação estável, volume baixo e um patch original com AUTO SAVE desligado. "
-                +"Não feche o app nem desconecte o USB.\n\nDigite INSTALAR IR para autorizar.")
+                +"Não feche o app nem desconecte o USB.\n\nDigite "+consent+" para autorizar.")
             .setView(phrase).setNegativeButton("Cancelar",null).setPositiveButton("Instalar",null).create();
         dialog.show();
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
-            if(!"INSTALAR IR".equals(phrase.getText().toString().trim())) {
-                phrase.setError("Digite INSTALAR IR ou cancele."); return;
+            if(!consent.equals(phrase.getText().toString().trim())) {
+                phrase.setError("Digite "+consent+" ou cancele."); return;
             }
             if(busy || blocked || result==null || cabinet==null) return;
             dialog.dismiss();
@@ -293,16 +307,35 @@ public final class MainActivity extends Activity {
     }
     void scan(Install job) {
         if(busy || blocked) return;
+        if(job==null && cabinet!=null && cabinet.lite()) {
+            cabinet=null; wavStatus=""; wavName="";
+        }
         busy=true; writing=job!=null; failed=false; done=false; result=null;
         detail="Mantenha o app aberto e o USB conectado.";
-        report="Neural Four 0.2.1 • Android "+Build.VERSION.RELEASE+" • "+Build.MODEL;
-        if(writing) report+="\nIR CAB • "+cabinet.summary+"\nSHA256 IR "+cabinet.hash;
+        report="Neural Four 0.3.0 • Android "+Build.VERSION.RELEASE+" • "+Build.MODEL;
+        if(writing) report+="\n"+cabinet.name()+" • "+cabinet.summary+"\nSHA256 IR "+cabinet.hash;
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         layout();
         new Thread(()->{
             try {
                 Four.Result r=new UsbMidi(getApplicationContext(),this::update).scan(job);
-                runOnUiThread(()->finishRead(r,(job==null?"":"IR INSTALADO • VXTB3 intacto\n")+r.report(),job));
+                Cab derived=null;
+                if(job==null && r.sourceCab!=null) {
+                    try(InputStream full=getAssets().open("cab.bin"); InputStream lite=getAssets().open("lite.bin")) {
+                        derived=new Cab(r.sourceCab,Cab.bytes(full,Cab.LENGTH),Cab.bytes(lite,Cab.LITE_BYTES));
+                    }
+                }
+                final Cab prepared=derived;
+                runOnUiThread(()->{
+                    if(job==null && r.cab) {
+                        cabinet=prepared;
+                        wavName="Origem • IR CAB instalado";
+                        wavStatus=prepared==null?"":prepared.summary;
+                    }
+                    String status=job==null?"":cabinet.lite()?"IR LITE INSTALADO • VXTB3 e IR CAB intactos\n":
+                        "IR INSTALADO • VXTB3 intacto\n";
+                    finishRead(r,status+r.report()+(prepared==null?"":"\nIR Lite preparado • "+prepared.summary),job);
+                });
             } catch(Exception e) {
                 String what=e.getMessage()==null?e.getClass().getSimpleName():e.getMessage();
                 String note=job==null?"":!job.started?"Nenhuma gravação iniciada. ":
@@ -319,7 +352,7 @@ public final class MainActivity extends Activity {
         if(job!=null && job.backup!=null) saved=job.backup;
         busy=false; writing=false; done=job!=null && r!=null; result=r; failed=r==null;
         report+="\n"+message;
-        detail=failed?message:"Firmware 2.00  •  "+Math.round(r.free/1024f)+" KiB livres\nNAM "+(r.nam?"registrado":"ausente")+"  •  IR CAB "+(r.cab?"registrado":"ausente");
+        detail=failed?message:"Firmware 2.00  •  "+Math.round(r.free/1024f)+" KiB livres\nNAM "+(r.nam?"registrado":"ausente")+"  •  IR CAB "+(r.cab?"registrado":"ausente")+(r.lite?"  •  IR Lite registrado":"");
         layout();
     }
 }

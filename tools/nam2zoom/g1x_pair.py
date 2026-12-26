@@ -11,6 +11,7 @@ from .deploy import BANK_NAME, BANK_ID, _flst
 from .g1x import amp_icon, catalogue_entries
 
 CAB_NAME, CAB_ID = "N2ZCAB.ZD2", 0x05001787
+LITE_NAME, LITE_ID = "N2ZLIT.ZD2", 0x05001887
 # FOUR group name, opaque group tag and INFO category fields.
 GROUPS = {4: (b"AMP", bytes.fromhex("f80040"), b"AMPAMP"),
           5: (b"CABINET", bytes.fromhex("ff4000"), b"CABCAB.")}
@@ -22,7 +23,7 @@ def require(condition, message):
         raise ValueError(message)
 
 
-def picture(amp):
+def picture(amp, lite=False):
     """Total-display image, vertical strips of eight pixels per byte."""
     width = 23 if amp else 24
 
@@ -32,6 +33,8 @@ def picture(amp):
         if amp:
             return (y in (2, 9, 27) or (4 <= y <= 6 and x % 5 in (1, 2))
                     or (12 <= y <= 24 and 3 <= x <= 19 and (x+y) % 4 == 0))
+        if lite and 1 <= x <= 10 and 1 <= y <= 12:
+            return (3 <= x <= 4 and 3 <= y <= 10) or (3 <= x <= 8 and 9 <= y <= 10)
         r2 = (2*x-23)**2 + (2*y-29)**2
         return 260 <= r2 <= 360 or r2 < 38 or (y in (2, 27) and 2 < x < 21)
 
@@ -39,8 +42,8 @@ def picture(amp):
                  for y in range(0, 30, 8) for x in range(width))
 
 
-def cabinet_icon():
-    bits = picture(False)
+def cabinet_icon(lite=False):
+    bits = picture(False, lite)
     rows = []
     for y in reversed(range(30)):
         row = sum((1 << (31-x)) for x in range(24)
@@ -81,11 +84,13 @@ def module(manifest):
     filename = cfg["filename"] + ".ZD2"
     original = parse_zd2_bytes((build / filename).read_bytes())
     amp = filename == BANK_NAME
+    lite = filename == LITE_NAME
     group = 4 if amp else 5
     require(original.checksum_valid and original.target == 0x90 and original.version == "0.01"
-            and original.group == group and original.effect_id == (BANK_ID if amp else CAB_ID)
-            and original.dspload == (150 if amp else 120)
-            and filename == (BANK_NAME if amp else CAB_NAME), "Unexpected intermediate module")
+            and original.group == group and original.effect_id == (BANK_ID if amp else LITE_ID if lite else CAB_ID)
+            and original.dspload == (150 if amp else 48 if lite else 120)
+            and (not lite or (original.name == "IR Lite" and cfg["const_blob"]["words"] == 512))
+            and filename == (BANK_NAME if amp else LITE_NAME if lite else CAB_NAME), "Unexpected intermediate module")
     blob = bytearray(original.data_chunk.data)
     elf = ELFFile(io.BytesIO(blob))
     text = elf.get_section_by_name(".text")
@@ -107,7 +112,7 @@ def module(manifest):
     offset = symbols[cfg["const_blob"]["symbol"]] - base
     require(len(data) == cfg["const_blob"]["words"] * 4 and table[offset:offset+len(data)] == data,
             "Embedded weights or IR differ")
-    pic = picture(amp)
+    pic = picture(amp, lite)
     at = symbols["picEffectType_" + sym] - base
     info = symbols["effectTypeImageInfo"] - base
     require(struct.unpack_from("<III", table, info) == (*cfg["pic_geometry"], base+at)
@@ -131,7 +136,7 @@ def module(manifest):
     for chunk in original.chunks:
         content = chunk.data
         if chunk.tag == "ICON":
-            content = amp_icon() if amp else cabinet_icon()
+            content = amp_icon() if amp else cabinet_icon(lite)
         elif chunk.tag == "INFO":
             require(len(content) == 20, "Unexpected INFO")
             content = content[:4] + code.ljust(12, b"\0") + content[16:]

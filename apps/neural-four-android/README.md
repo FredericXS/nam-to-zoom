@@ -1,15 +1,61 @@
-# Neural Four para Android · 0.2.1
+# Neural Four para Android · 0.3.0
 
-[Baixar atualização](../../release/NeuralFour-0.2.1.apk) · [Leitor 0.1.0](../../release/NeuralFour-0.1.0.apk)
+[Baixar atualização](../../release/NeuralFour-0.3.0.apk) · [Leitor 0.1.0](../../release/NeuralFour-0.1.0.apk)
 
 O leitor 0.1.0 identificou uma G1X FOUR 2.00 pelo MIDI USB no Galaxy Tab S9 FE
 com Android 16 e obteve duas leituras idênticas do índice com os CRCs válidos.
 A versão 0.2.1 mantém o MIDI nativo, espera até seis segundos pela porta e
 consulta a lista de dispositivos MIDI mesmo que a lista USB esteja vazia.
 
-**A gravação pelo tablet e o áudio do IR ainda não foram testados fisicamente.**
+O Android 0.2.1 instalou IR CAB e verificou o índice e os dois arquivos
+em uma G1X FOUR 2.00. Com três slots vazios, o patch VXTB3 → IR CAB
+mostrou PROCESS OVERFLOW. A versão 0.3.0 oferece um segundo gabinete,
+IR Lite. **O teste de IR Lite na pedaleira está pendente.**
 Uma interrupção ao substituir o índice ou um módulo incompatível pode impedir
 a inicialização da pedaleira. A cópia de segurança não garante recuperação.
+
+## IR Lite com o VXTB3 e o IR CAB já instalados
+
+1. Descarte as alterações do patch em sobrecarga, selecione um patch original,
+   desligue AUTO SAVE e silencie o amplificador. Mantenha a alimentação estável.
+2. Atualize sobre o APK 0.2.1 e toque em **Consultar pedaleira**. O app lê
+   o IR CAB instalado pelo USB, confere o molde e o CRC e prepara a versão
+   curta sem gravar. Não precisa selecionar o WAV novamente.
+3. Confira a energia preservada. O corte pode alterar o timbre, especialmente
+   nos graves. A porcentagem de energia não mede a semelhança perceptiva.
+4. **Revisar instalação do IR Lite** abre a confirmação. Só se aceitar o
+   risco de falha de inicialização, digite `INSTALAR LITE` e toque em
+   **Instalar**. Mantenha o app aberto, a pedaleira ligada e o USB conectado.
+   O instalador adiciona N2ZLIT.ZD2 e atualiza o catálogo. Verifica o VXTB3
+   e o IR CAB originais antes e depois da operação. O novo efeito tem ID
+   0x05001887 e ícone com a letra L. A versão original continua disponível.
+5. Espere **IR LITE INSTALADO**. Se houver falha durante a gravação,
+   preserve a conexão e a alimentação, não repita e copie o relatório.
+6. Use apenas NAM VXTB3 → IR Lite, com os três outros slots vazios. Retire
+   IR CAB do patch. Comece com volume externo baixo, alterne o bypass do
+   Lite e ajuste Level. Não salve no primeiro teste. Se houver travamento,
+   ruído anormal ou sobrecarga, silencie a saída e interrompa o teste.
+
+| Recurso | IR CAB | IR Lite |
+| --- | ---: | ---: |
+| Amostras a 44,1 kHz | 1.536 | 512 |
+| Janela | 34,83 ms | 11,61 ms |
+| Multiplicações do FIR a cada 16 amostras, em regime | 24.576 | 8.192 |
+| Histórico em bytes | 6.144 | 2.048 |
+| Reserva declarada do gabinete | 120 | 48 |
+| Total declarado com o VXTB3 | 270 | 198 |
+
+O módulo Lite usa a rotina C recompilada para 512 amostras. O app aplica
+meia janela de cosseno às últimas 32 amostras, limita o ganho e recusa
+a conversão se restar menos de metade da energia. A reserva de 48 é
+experimental. A escala linear do filtro daria 40 e foram acrescentadas
+8 unidades para o custo fixo. Isso não mede a carga real. O orçamento de
+270 do SDK corresponde ao MS-70CDR+, sem confirmação para a G1X FOUR.
+
+Para gerar o molde com StompHacks e TI CGT 8.3.1, defina
+`NAM2ZOOM_STOMPHACKS` e `G1X_TI_CGT` e rode, na raiz do projeto,
+`python release/build_g1x_ir_lite.py /tmp/ir-lite-build` com uma pasta nova.
+Verifique o SHA-256 e a posição dos coeficientes antes de atualizar o APK.
 
 ## Correção da consulta de presença
 
@@ -28,7 +74,7 @@ simuladas. O relatório da versão anterior não continha a resposta USB bruta.
 
 ## Consulta e preparo local
 
-1. Instale o APK sobre a versão 0.1.0 ou 0.2.0, sem apagar os dados do aplicativo.
+1. Instale o APK sobre a versão anterior, sem apagar os dados do aplicativo.
 2. Feche outros apps MIDI e alimente a Zoom de forma estável. Deixe apenas uma
    Zoom conectada ao tablet pelo OTG com cabo de dados. Use o modo normal.
 3. Toque em **Consultar pedaleira**. O app verifica o firmware, o espaço livre e
@@ -46,7 +92,7 @@ de 1.536 coeficientes (34,83 ms). Se a cauda descartada ultrapassar 1% da
 energia, o programa recusa o arquivo. Ele atenua picos da resposta acima
 de ganho unitário e mostra o ajuste antes de gravar.
 
-## Teste experimental do IR
+## Primeiro IR CAB em uma pedaleira sem gabinete personalizado
 
 Apenas para a G1X FOUR 2.00 com o NAM VXTB3 do primeiro teste. São necessários
 28.630 bytes livres. Use um patch de fábrica e AUTO SAVE desligado. Silencie
@@ -69,8 +115,7 @@ não reinicie e não repita a operação. Copie o relatório completo. Use
 A desinstalação do app apaga sua cópia interna. Preserve também o plano
 do VXTB3 criado no Windows.
 
-Após a confirmação de instalação, deixe apenas NAM VXTB3 e IR CAB no patch,
-nessa ordem, com os outros slots vazios. Comece com o volume externo baixo.
+Após a instalação, siga o procedimento de IR Lite no início deste guia.
 O controle Level do IR inicia em 50. Compare o som com o gabinete ligado e
 desligado. Não salve o patch durante o primeiro teste. Se aparecer PROCESS
 OVERFLOW, ocorrer travamento ou ruído forte, silencie a saída e pare o teste.
@@ -81,11 +126,13 @@ Sem permissão de internet ou de leitura geral do armazenamento. A escolha
 de um arquivo usa o seletor do Android. O relatório copiável lista o modelo
 do tablet, a versão do Android, identificadores de produto e interfaces USB,
 totais, estado da leitura e hashes. O aplicativo não lê números de série.
-O APK contém um molde sintético, sem a captura ou o IR pessoal.
+O APK inclui somente moldes de gabinete com todos os coeficientes zerados. Não contém a captura nem o IR pessoal.
 
 ## Compilação e testes
 
-Use JDK 21, Android SDK Platform 35, Build Tools 35.0.0 e zip. A partir desta pasta,
+Primeiro gere o molde com o comando de compilação do IR Lite descrito acima. O arquivo gerado fica fora do Git. O script `release/empty_cab_templates.py` prepara os dois moldes vazios para o APK.
+
+Use Python 3, JDK 21, Android SDK Platform 35, Build Tools 35.0.0 e zip. A partir desta pasta,
 defina ANDROID_JAR como caminho absoluto para android.jar e BUILD_TOOLS como pasta
 das ferramentas. Defina FOUR_KEYSTORE e FOUR_PASS com uma chave privada própria e
 sua senha fora do repositório. Execute `./build.sh`. O Android exige a mesma chave
@@ -107,4 +154,4 @@ O teste `python tests/trial.py` verifica o conversor com NumPy e SoundFile.
 Adicione o caminho de um plano privado do VXTB3 como argumento para executar
 as transferências com o simulador do SDK de desenvolvimento. O pacote
 G1X-IR.pyz do repositório fornece o molde durante a compilação. A assinatura
-da versão 0.2.1 é a mesma usada em 0.1.0.
+da versão 0.3.0 é a mesma usada em 0.1.0.

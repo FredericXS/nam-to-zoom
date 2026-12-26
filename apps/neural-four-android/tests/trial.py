@@ -16,6 +16,7 @@ import g1x_ir as ir
 from mock_pedal import MockPedal, Fault
 from msplus_protocol import IDENTITY_REQUEST
 from zd2 import parse_zd2_bytes
+from nam2zoom.g1x_pair import LITE_NAME,LITE_ID
 
 CAT,BANK,CAB = ir.CAT,ir.BANK_NAME,ir.CAB_NAME
 with tempfile.TemporaryDirectory() as tmp:
@@ -27,7 +28,7 @@ with tempfile.TemporaryDirectory() as tmp:
     app=ROOT/'release/G1X-IR.pyz'
     with zipfile.ZipFile(app) as z:
         template=z.read('1.bin')
-    (d/'cab.bin').write_bytes(template)
+    subprocess.run([sys.executable,str(ROOT/'release/empty_cab_templates.py'),tmp],check=True)
     for rate in (44100,48000,88200,96000):
         for t in ('PCM_16','PCM_24','PCM_32','FLOAT'):
             sf.write(d/f'{rate}-{t}.wav',[0.,.9,-.55,.1,.05]+[0.]*20,rate,subtype=t)
@@ -47,13 +48,19 @@ with tempfile.TemporaryDirectory() as tmp:
         print("WAV OK. Supply a private VXTB3 plan for MIDI tests.")
         sys.exit(0)
     old,new,bank,cab=ir.prepare(Path(sys.argv[1]),app,d/'test.wav')
+    (d/'installed.bin').write_bytes(cab)
+    baseline,extended,full=old,new,cab
+    with_lite=ir._flst().zoomzt2.zoomzt2().add_effect(extended,LITE_NAME,'0.01',LITE_ID)
     success={'ok','retry','other_marker','other_shape'}
-    for mode in ['ok','nam','catalogue','occupied','storage','corrupt','lost','retry','index_lost',
+    standard=['ok','nam','catalogue','occupied','storage','corrupt','lost','retry','index_lost',
                  'other_marker','other_shape','ref_present','short','unexpected_code','late_change',
-                 'occupied_other_marker','catalogue_error','all_zero']:
+                 'occupied_other_marker','catalogue_error','all_zero']
+    for lite,mode in ([(False,m) for m in standard]+[(True,m) for m in standard+['changed_source']]):
+        old,new,CAB=(extended,with_lite,LITE_NAME) if lite else (baseline,extended,ir.CAB_NAME)
         checked=None
         checks=0
         files={CAT:old,BANK:bank}
+        if lite: files[ir.CAB_NAME]=full if mode!='changed_source' else bytes(len(full))
         if mode=='nam': files[BANK]=bytes(len(bank))
         if mode in ('occupied','occupied_other_marker'): files[CAB]=b'reserved'
         if mode=='ref_present': files['NFCK021.ZD2']=b'reserved'
@@ -63,7 +70,7 @@ with tempfile.TemporaryDirectory() as tmp:
         if mode in ('index_lost','lost'):
             pedal.fault=Fault('dead',name=CAT if mode=='index_lost' else CAB,sub=ir.fs.SUB_WRITE_BLOCK,block=2)
         sha='invalid' if mode=='catalogue' else hashlib.sha256(old).hexdigest()
-        proc=subprocess.Popen(cmd+['ok' if mode in success else mode,sha],stdin=subprocess.PIPE,stdout=subprocess.PIPE)
+        proc=subprocess.Popen(cmd+['ok' if mode in success else mode,sha]+(['lite'] if lite else []),stdin=subprocess.PIPE,stdout=subprocess.PIPE)
         while True:
             n=proc.stdout.read(4)
             if not n: break
@@ -81,7 +88,10 @@ with tempfile.TemporaryDirectory() as tmp:
                 elif checked is not None and msg[3:5]==bytes.fromhex('6005'):
                     # Synthetic variations for the same status word. No hardware dump assumed.
                     if checked==CAB: checks+=1
-                    if mode in ('other_marker','occupied_other_marker'):
+                    if lite and mode=='ok':
+                        # Presence messages observed via USB on G1X FOUR 2.00.
+                        b=b[:4]+bytes([3])+(bytes(5) if checked==CAT else bytes([122,127,127,127,15]))
+                    elif mode in ('other_marker','occupied_other_marker'):
                         b=b[:4]+b'\x04'+b[5:]
                     elif mode=='other_shape':
                         b=b[:4]+b'\x02'+b[-5:]
@@ -101,9 +111,15 @@ with tempfile.TemporaryDirectory() as tmp:
         assert proc.wait(timeout=5)==0
         deleted=[p[5:-1].decode() for p in pedal.rx_log if p[3:5]==bytes.fromhex('6024')]
         assert pedal.files[BANK]==files[BANK]
+        if lite:
+            assert pedal.files[ir.CAB_NAME]==files[ir.CAB_NAME]
+            cab=(d/'prepared.bin').read_bytes()
+            z=parse_zd2_bytes(cab)
+            assert z.checksum_valid and z.effect_id==LITE_ID and z.dspload==48 and z.name=='IR Lite'
+            assert len(cab)==7382 and np.frombuffer(cab,dtype='<f4',count=512,offset=3078)[0]==.5
         if mode in success:
             assert checks==3
-            assert pedal.files=={CAT:new,BANK:bank,CAB:cab} and pedal.pcmode==0
+            assert pedal.files=={**files,CAT:new,CAB:cab} and pedal.pcmode==0
             assert deleted==[CAB,CAT]+([CAT] if mode=='retry' else [])
         elif mode=='index_lost':
             assert deleted==[CAB,CAT] and not any(p[3:]==b'\x53' for p in pedal.rx_log)
@@ -113,4 +129,4 @@ with tempfile.TemporaryDirectory() as tmp:
             assert not deleted and pedal.files==files and pedal.pcmode==0
             assert not any(p[3:5]==bytes.fromhex('6023') for p in pedal.rx_log)
             if mode=='late_change': assert checks==3
-        print('MIDI simulation',mode,'OK')
+        print('MIDI simulation',CAB,mode,'OK')

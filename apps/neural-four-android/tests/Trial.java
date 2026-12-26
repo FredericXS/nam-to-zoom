@@ -38,10 +38,20 @@ public class Trial implements Install.Port {
             return;
         }
         Cab c=new Cab(Files.readAllBytes(dir.resolve("test.wav")),template);
+        boolean lite=args.length>3;
+        if(lite) {
+            byte[] base=Files.readAllBytes(dir.resolve("installed.bin"));
+            byte[] small=Files.readAllBytes(dir.resolve("lite.bin"));
+            c=new Cab(base,template,small);
+            Files.write(dir.resolve("prepared.bin"),c.data());
+            base[111]^=1;
+            try { new Cab(base,template,small); throw new AssertionError("accepted altered cabinet"); }
+            catch(IOException expected) {}
+        }
         Install job=new Install(c,args[2],dir.toFile());
         try {
             Four.Result r=job.run(new Trial(),s->{});
-            if(!args[1].equals("ok") || !r.nam || !r.cab || !job.verified)
+            if(!args[1].equals("ok") || !r.nam || !r.cab || r.lite!=lite || !job.verified)
                 throw new AssertionError();
         } catch(IOException e) {
             if(args[1].equals("ok")) throw e;

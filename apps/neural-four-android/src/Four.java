@@ -13,6 +13,8 @@ final class Four {
         SPACE("52006e60290000000000"),
         OPEN("52006e602002000000000000000000464c53545f5345512e5a543200"),
         READ_NAM("52006e6020020000000000000000004e325a42414e4b2e5a443200"),
+        READ_LITE("52006e6020020000000000000000004e325a4c49542e5a443200"),
+        CHECK_LITE("52006e602500004e325a4c49542e5a443200"),
         READ_CAB("52006e6020020000000000000000004e325a4341422e5a443200"),
         // Lookup only. The reference filename is not an upload target.
         CHECK_REF("52006e602500004e46434b3032312e5a443200"),
@@ -132,6 +134,7 @@ final class Four {
         }
         String title() {
             if (id==0x04001787 && name.equals("N2ZBANK.ZD2")) return "NAM  ·  "+name;
+            if (id==0x05001887 && name.equals("N2ZLIT.ZD2")) return "IR Lite  ·  "+name;
             if (id==0x05001787 && name.equals("N2ZCAB.ZD2")) return "IR CAB  ·  "+name;
             return name;
         }
@@ -140,11 +143,13 @@ final class Four {
         final List<Effect> effects = new ArrayList<>();
         int free,installed;
         String hash;
-        boolean nam,cab;
+        boolean nam,cab,lite;
+        byte[] sourceCab;
         String report() {
             return "G1X FOUR 2.00\nLivre "+free+" de 3087950 bytes\nCatálogo "+effects.size()
                 +" • Instalados "+installed+"\nNAM "+(nam?"registrado":"ausente")
                 +" • IR CAB "+(cab?"registrado":"ausente")
+                +" • IR Lite "+(lite?"registrado":"ausente")
                 +"\n2 leituras iguais • CRC OK\nSHA256 "+hash;
         }
     }
@@ -179,6 +184,7 @@ final class Four {
                 if (e.installed) {
                     r.installed++;
                     if (name.equals("N2ZBANK.ZD2") && id==0x04001787) r.nam=true;
+                    if (name.equals("N2ZLIT.ZD2") && id==0x05001887) r.lite=true;
                     if (name.equals("N2ZCAB.ZD2") && id==0x05001787) r.cab=true;
                 }
                 p+=26;
@@ -200,6 +206,7 @@ final class Four {
         identify(link);
         log.note("G1X FOUR 2.00 identificada");
         int free;
+        Result r;
         byte[] one;
         try {
             link.ask(Request.ON);
@@ -209,10 +216,15 @@ final class Four {
             one=readIndex(link);
             log.note("Conferindo o catálogo • 2 de 2");
             ensure(Arrays.equals(one,readIndex(link)),"As leituras do catálogo divergiram");
+            r=parse(one);
+            if(r.nam && r.cab && !r.lite) {
+                log.note("Lendo IR CAB para preparar o IR Lite");
+                r.sourceCab=readFile(link,Request.READ_CAB,11479);
+            }
         } finally {
             link.ask(Request.OFF);
         }
-        Result r=parse(one);
+
         r.free=free;
         return r;
     }

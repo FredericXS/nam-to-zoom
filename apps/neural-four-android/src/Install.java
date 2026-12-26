@@ -13,6 +13,7 @@ import static io.github.fredericxs.neuralfour.Four.Request.*;
 final class Install {
     private static final String VX="b94e94df38159ac8d37ad4b182c74ce58e8aea65ca4237da56210c24130367bf";
     static final int MINIMUM=28630;
+    private Target target() { return cab.lite()?Target.LITE:Target.CAB; }
     interface Port extends Link { byte[] send(Frame frame) throws IOException; }
     static final class Frame {
         private final byte[] data;
@@ -25,9 +26,15 @@ final class Install {
         byte[] wire() { return data.clone(); }
     }
     private enum Target {
-        CAB("N2ZCAB.ZD2"), INDEX("FLST_SEQ.ZT2");
+        CAB("N2ZCAB.ZD2",0x05001787,READ_CAB,CHECK_CAB,Cab.LENGTH),
+        LITE("N2ZLIT.ZD2",0x05001887,READ_LITE,CHECK_LITE,Cab.LITE_BYTES),
+        INDEX("FLST_SEQ.ZT2",0,OPEN,CHECK_CAT,SIZE);
+        final int id,length;
+        final Request read,check;
         final String file;
-        Target(String name) { file=name; }
+        Target(String name,int id,Request read,Request check,int length) {
+            file=name; this.id=id; this.read=read; this.check=check; this.length=length;
+        }
         Frame open(boolean erase) {
             byte[] name=file.getBytes(StandardCharsets.US_ASCII);
             int at=erase?2:12;
@@ -53,11 +60,12 @@ final class Install {
         for(int i=0;i<5;i++) b[at++]=(byte)((tail>>(7*i))&127);
         return new Frame(b);
     }
-    static byte[] addCab(byte[] old) throws IOException {
+    private byte[] addCab(byte[] old) throws IOException {
         Result before=parse(old);
         ensure(before.nam,"NAM ausente");
+        ensure(before.cab==cab.lite() && !before.lite,"Combinação de gabinetes inesperada");
         for(Effect e:before.effects)
-            ensure(!e.name.equalsIgnoreCase(Target.CAB.file) && e.id!=0x05001787,"IR já registrado ou ID ocupado");
+            ensure(!e.name.equalsIgnoreCase(target().file) && e.id!=target().id,"IR já registrado ou ID ocupado");
         int at=-1;
         for(int i=78;i<=SIZE-52;i+=26)
             if(old[i]==60 && old[i+1]==60 && old[i+2]==60 && old[i+3]==0 && old[i+4]==5) {
@@ -68,12 +76,12 @@ final class Install {
         byte[] copy=old.clone();
         System.arraycopy(old,at,copy,at+26,SIZE-at-26);
         Arrays.fill(copy,at,at+26,(byte)0);
-        System.arraycopy(Target.CAB.file.getBytes(StandardCharsets.US_ASCII),0,copy,at,10);
+        System.arraycopy(target().file.getBytes(StandardCharsets.US_ASCII),0,copy,at,10);
         System.arraycopy("0.01".getBytes(StandardCharsets.US_ASCII),0,copy,at+13,4);
         copy[at+18]=1;
-        ByteBuffer.wrap(copy).order(ByteOrder.LITTLE_ENDIAN).putInt(at+19,0x05001787);
+        ByteBuffer.wrap(copy).order(ByteOrder.LITTLE_ENDIAN).putInt(at+19,target().id);
         Result after=parse(copy);
-        ensure(after.cab && after.nam && after.installed==before.installed+1 &&
+        ensure(after.cab && after.lite==cab.lite() && after.nam && after.installed==before.installed+1 &&
                after.effects.size()==before.effects.size()+1,"Inclusão divergente");
         byte[] restored=copy.clone();
         System.arraycopy(copy,at+26,restored,at,SIZE-at-26);
@@ -100,8 +108,8 @@ final class Install {
         try { p.ask(CLOSE); } finally { p.ask(END); }
     }
     private static long status(Link p,Request check,Progress log) throws IOException {
-        ensure(check==CHECK_CAT || check==CHECK_CAB || check==CHECK_REF,"Consulta inválida");
-        String which=check==CHECK_CAT?"Índice":check==CHECK_CAB?"IR CAB":"Referência";
+        ensure(check==CHECK_LITE || check==CHECK_CAT || check==CHECK_CAB || check==CHECK_REF,"Consulta inválida");
+        String which=check==CHECK_LITE?"IR Lite":check==CHECK_CAT?"Índice":check==CHECK_CAB?"IR CAB":"Referência";
         try {
             p.ask(check);
             byte[] b=p.ask(STATUS);
@@ -117,20 +125,22 @@ final class Install {
             try { p.ask(CHECK_END); } finally { close(p); }
         }
     }
-    private static long checkVacant(Link p,Progress log) throws IOException {
+    private long checkVacant(Link p,Progress log) throws IOException {
         // Require a positive control and an independent negative control.
         // A generic nonzero error from checking the cabinet alone is insufficient.
         ensure(status(p,CHECK_CAT,log)==0,"Índice não localizado");
         long missing=status(p,CHECK_REF,log);
         ensure(missing!=0,"Referência de ausência inconclusiva");
-        long cab=status(p,CHECK_CAB,log);
-        ensure(cab!=0,"N2ZCAB.ZD2 já existe. Arquivo preservado.");
+        long cab=status(p,target().check,log);
+        ensure(cab!=0,target().file+" já existe. Arquivo preservado.");
         ensure(cab==missing,"Código de presença diferente da referência");
-        ensure(status(p,CHECK_CAT,log)==0 && status(p,CHECK_CAB,log)==missing,
+        ensure(status(p,CHECK_CAT,log)==0 && status(p,target().check,log)==missing,
                "Presença inconsistente. Arquivos preservados.");
         return missing;
     }
-    private static void confirmNam(Link p) throws IOException {
+    private void confirmNam(Link p) throws IOException {
+        if(cab.lite()) ensure(Cab.sha(readFile(p,READ_CAB,Cab.LENGTH)).equals(cab.sourceHash),
+                "O IR CAB original mudou. Operação interrompida.");
         ensure(Cab.sha(readFile(p,READ_NAM,18560)).equals(VX),"NAM diferente do VXTB3 esperado");
     }
     private static void write(Port p,Target t,byte[] bytes) throws IOException {
@@ -158,19 +168,19 @@ final class Install {
             ensure(space(port.ask(SPACE))>=MINIMUM,"Espaço insuficiente para o IR");
             long absent=checkVacant(port,log);
             byte[] module=cab.data();
-            ensure(module.length==Cab.LENGTH && Cab.sha(module).equals(cab.hash),"IR alterado");
+            ensure(module.length==target().length && Cab.sha(module).equals(cab.hash),"IR alterado");
             File dir=Files.createTempDirectory(root.toPath(),"IR-").toFile();
             save(dir,Target.INDEX.file,old);
             save(dir,"previsto.bin",next);
-            save(dir,Target.CAB.file,module);
+            save(dir,target().file,module);
             backup=dir;
             log.note("Cópia interna • "+dir.getName());
-            ensure(Arrays.equals(old,readIndex(port)) && status(port,CHECK_CAB,log)==absent,
+            ensure(Arrays.equals(old,readIndex(port)) && status(port,target().check,log)==absent,
                    "Estado alterado antes da transferência");
-            log.note("Gravando IR CAB • mantenha o USB conectado");
+            log.note("Gravando "+cab.name()+" • mantenha o USB conectado");
             started=true;
-            write(port,Target.CAB,module);
-            ensure(Arrays.equals(module,readFile(port,READ_CAB,module.length)),"IR divergente • índice preservado");
+            write(port,target(),module);
+            ensure(Arrays.equals(module,readFile(port,target().read,module.length)),"IR divergente • índice preservado");
             confirmNam(port);
             ensure(Arrays.equals(old,readIndex(port)) && space(port.ask(SPACE))>=16360,
                    "Índice ou espaço alterado");
@@ -190,7 +200,7 @@ final class Install {
                 }
             }
             confirmNam(port);
-            ensure(Arrays.equals(module,readFile(port,READ_CAB,module.length)),"Falha na releitura do IR");
+            ensure(Arrays.equals(module,readFile(port,target().read,module.length)),"Falha na releitura do IR");
             byte[] last=readIndex(port);
             ensure(Arrays.equals(last,next),"Catálogo final divergente");
             Result result=parse(last);

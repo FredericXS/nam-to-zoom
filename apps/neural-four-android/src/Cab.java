@@ -8,8 +8,13 @@ import java.security.*;
 import static io.github.fredericxs.neuralfour.Four.ensure;
 
 final class Cab {
-    private static final String TEMPLATE="3a459a32f7696da73c1161d6994d1656651a7e35a8c3a88d88e4201a202a57a5";
+    private static final String TEMPLATE="31617b0fc497563d1de7633481e20947a40f1db0236325f5cf8ed15f6e5f0774";
     static final int TAPS=1536, LENGTH=11479;
+    static final int SHORT=512, LITE_BYTES=7382;
+    private static final String LITE_TEMPLATE="2313593728ee584eebdfe99087ffe19c3be126aa16900d367ea8ed22218ef97d";
+    final String sourceHash;
+    boolean lite() { return sourceHash!=null; }
+    String name() { return lite()?"IR Lite":"IR CAB"; }
     private final byte[] module;
     final String summary, hash;
 
@@ -34,6 +39,7 @@ final class Cab {
     byte[] data() { return module.clone(); }
 
     Cab(byte[] wav,byte[] template) throws IOException {
+        sourceHash=null;
         ensure(sha(template).equals(TEMPLATE),"Molde de gabinete incorreto");
         ByteBuffer b=ByteBuffer.wrap(wav).order(ByteOrder.LITTLE_ENDIAN);
         ensure(wav.length>=44 && wav.length<=10485760 && b.getInt(0)==0x46464952 &&
@@ -93,12 +99,50 @@ final class Cab {
         module=template.clone();
         ByteBuffer m=ByteBuffer.wrap(module).order(ByteOrder.LITTLE_ENDIAN);
         for(int i=0;i<TAPS;i++) m.putFloat(3086+i*4,(float)(ir[i]*gain));
-        CRC32 crc=new CRC32();
-        crc.update(module,12,module.length-28);
-        m.putInt(8,~(int)crc.getValue());
+        checksum(module);
         hash=sha(module);
         summary=String.format(Locale.ROOT,"%d Hz → 44100 Hz • %d amostras\nAjuste %.2f dB • cauda descartada %.3f%%",
                               rate,used,20*Math.log10(gain),100*tail/energy);
+    }
+
+    // Import only the FIR coefficients, after checking the installed module
+    // against the full-size template and its CRC. Never transplant code.
+    Cab(byte[] original,byte[] full,byte[] lite) throws IOException {
+        ensure(sha(full).equals(TEMPLATE) && sha(lite).equals(LITE_TEMPLATE),"Molde de IR inválido");
+        ensure(original.length==LENGTH,"Tamanho de IR CAB inesperado");
+        sourceHash=sha(original);
+        byte[] expected=full.clone();
+        System.arraycopy(original,3086,expected,3086,4*TAPS);
+        checksum(expected);
+        ensure(Arrays.equals(original,expected),"IR CAB diferente do molde 0.2.x");
+        ByteBuffer src=ByteBuffer.wrap(original).order(ByteOrder.LITTLE_ENDIAN);
+        double[] ir=new double[SHORT];
+        double all=0,kept=0;
+        for(int i=0;i<TAPS;i++) {
+            double x=src.getFloat(3086+4*i);
+            ensure(Double.isFinite(x) && Math.abs(x)<=1.00001,"IR CAB inválido");
+            all+=x*x;
+            if(i>=SHORT) continue;
+            // Smooth the last 32 samples with a half cosine.
+            if(i>=SHORT-32) x*=.5+.5*Math.cos(Math.PI*(i-SHORT+32)/31);
+            ir[i]=x;
+            kept+=x*x;
+        }
+        ensure(kept>1e-15 && kept>=all*.5,"Sinal insuficiente na janela curta do IR");
+        double gain=1/Math.max(1,maxResponse(ir));
+        module=lite.clone();
+        ByteBuffer m=ByteBuffer.wrap(module).order(ByteOrder.LITTLE_ENDIAN);
+        for(int i=0;i<SHORT;i++) m.putFloat(3078+i*4,(float)(ir[i]*gain));
+        checksum(module);
+        hash=sha(module);
+        summary=String.format(Locale.ROOT,
+            "512 amostras • 11,61 ms\nEnergia preservada antes do ajuste %.2f%% • %.2f dB\nO corte pode mudar o timbre.",
+            100*kept/all,20*Math.log10(gain));
+    }
+    private static void checksum(byte[] raw) {
+        CRC32 crc=new CRC32();
+        crc.update(raw,12,raw.length-28);
+        ByteBuffer.wrap(raw).order(ByteOrder.LITTLE_ENDIAN).putInt(8,~(int)crc.getValue());
     }
 
     // Windowed sinc, zero extension, delay compensated. 44.1 kHz stays untouched.

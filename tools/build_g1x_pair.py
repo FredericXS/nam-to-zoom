@@ -23,7 +23,10 @@ def sources(bank, ir, folder, plan=None):
     model["g1x"]["display"] = model["name"]
     model.update(name="NAM MODEL", pic_geometry=[23, 30], kernel_cflags=["--keep_asm"])
     amp.write_text(json.dumps(model, indent=2), encoding="ascii")
-    cab = folder / "cab"
+    return amp, cabinet(folder / "cab", taps)
+
+
+def cabinet(cab, taps, lite=False):
     cab.mkdir()
     (cab / "ir.f32").write_bytes(taps.astype("<f4").tobytes())
     shutil.copyfile(ROOT / "dsp/g1x_four/cab.c", cab / "cab.c")
@@ -41,9 +44,15 @@ def sources(bank, ir, folder, plan=None):
                 opt_level=3, opt_for_space=None, allow_stack=True, kernel_cflags=["--keep_asm"],
                 dspload=120, const_blob=dict(symbol="G1XCabCoefficients", words=len(taps), init="ir.f32"),
                 params=[dict(name="Level", slot=3, max=100, default=50)])
+    if lite:
+        from nam2zoom.g1x_pair import LITE_ID, LITE_NAME
+        if len(taps)!=512:
+            raise ValueError("IR Lite requires exactly 512 taps")
+        spec.update(name="IR Lite", filename=Path(LITE_NAME).stem, id=f"{LITE_ID:08x}",
+                    description="Mono IR 512. Level 50 is unity. Experimental.", dspload=48)
     manifest = cab / "cab-source.json"
     manifest.write_text(json.dumps(spec, indent=2), encoding="ascii")
-    return amp, manifest
+    return manifest
 
 
 def compile_module(manifest, sdk, ti):

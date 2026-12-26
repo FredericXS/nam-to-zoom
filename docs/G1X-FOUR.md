@@ -52,8 +52,10 @@ recriar o pacote a partir do molde, use `python release/build_g1x_nam.py`.
 ## Gabinete IR após o VXTB3
 
 O [G1X-IR.pyz](../release/G1X-IR.pyz) prepara um efeito independente
-`CABINET → IR CAB` a partir de um WAV de gabinete no Windows. O teste
-físico de IR e a execução simultânea no DSP estão pendentes. Há risco de
+`CABINET → IR CAB` a partir de um WAV de gabinete no Windows. O instalador Android 0.2.1 gravou
+o IR CAB de 1.536 amostras, que apareceu na categoria CABINET. A G1X FOUR
+recusou o par VXTB3 e IR CAB com PROCESS OVERFLOW. Veja o novo
+[teste de IR Lite no Android](../apps/neural-four-android/README.md). Há risco de
 travamento ou falha de inicialização sem recuperação garantida.
 
 Use a pasta portátil original v1.2.3 e o mesmo plano usado para instalar
@@ -91,7 +93,7 @@ do índice começa depois da leitura de volta do IR. A mensagem
 Se a comunicação falhar, mantenha USB e alimentação, preserve a saída
 completa e não reinicie nem repita o comando.
 
-Teste apenas dois blocos, AMP → NAM VXTB3 seguido de CABINET → IR CAB.
+Com o IR Lite instalado, teste apenas AMP → NAM VXTB3 seguido de CABINET → IR Lite.
 Deixe os outros slots vazios. Comece com volume externo baixo e Level
 abaixo de 50. Alterne o bypass do gabinete com o NAM ligado. Level 50
 preserva o ganho do filtro preparado. Não salve o patch no primeiro teste.
@@ -173,9 +175,9 @@ a 44,1 kHz, incluindo o trabalho do firmware. O FIR cheio requer 24.576
 produtos por bloco. Os quatro acumuladores permitem ao TI CGT 8.3.1
 iniciar um grupo de quatro produtos a cada quatro ciclos no laço principal.
 Esse intervalo exclui inicialização, finais de laço, transições, cache e
-o NAM. A reserva declarada de 150 + 120 usa todas as 270 unidades de
-referência do projeto. Não há estimativa confiável de margem para outros
-efeitos. O tempo real no DSP ainda é desconhecido.
+o NAM. O par original declara 150 + 120. A referência de 270 do SDK
+é do MS-70CDR+. O orçamento exato da G1X FOUR e o tempo real no DSP
+continuam desconhecidos.
 
 ### Compilar o par a partir dos fontes
 
@@ -447,7 +449,7 @@ manter as etapas separadas. Essa opção original incorpora o gabinete ao NAM.
 O teste test_g1x_chain liga o núcleo Compact ao FIR em blocos de 16 amostras,
 com pesos sintéticos e WAV de teste. O limite de 1536 coeficientes reproduz o
 limite do leitor WAV do projeto. A carga e a memória disponíveis na pedaleira
-ainda não foram medidas. O gabinete aguarda teste físico.
+ainda não foram medidas. A combinação com IR Lite aguarda teste físico.
 
 ## Validação local
 

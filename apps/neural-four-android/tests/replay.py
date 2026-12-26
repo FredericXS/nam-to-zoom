@@ -19,9 +19,11 @@ from mock_pedal import MockPedal
 
 def replay(root, index, nam, cab):
     rows = []
+    files={FILENAME:index}
+    if cab: files[CAB_NAME]=bytes(11479)
     class Wire:
         def __init__(self):
-            self.mock = MockPedal({FILENAME:index}, disk_available=241310)
+            self.mock = MockPedal(files, disk_available=241310)
 
         def exchange(self, payload, accept):
             if payload == IDENTITY_REQUEST:
@@ -43,7 +45,10 @@ def replay(root, index, nam, cab):
         read_space(channel)
         for _ in range(2):
             assert pedal.download_file(FILENAME,expected_size=8502)==index
-    assert wire.mock.pcmode == 0 and wire.mock.files == {FILENAME:index}
+        if cab:
+            # The desktop read-only channel restricts filenames to FLST.
+            ReadOnlyMSPlus(wire).download_file(CAB_NAME,expected_size=11479)
+    assert wire.mock.pcmode == 0 and wire.mock.files == files
     path = root/'trace.txt'
     path.write_text('\n'.join(rows))
     effects = catalogue_entries(index)
