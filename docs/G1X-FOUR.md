@@ -54,8 +54,8 @@ recriar o pacote a partir do molde, use `python release/build_g1x_nam.py`.
 O [G1X-IR.pyz](../release/G1X-IR.pyz) prepara um efeito independente
 `CABINET → IR CAB` a partir de um WAV de gabinete no Windows. O instalador Android 0.2.1 gravou
 o IR CAB de 1.536 amostras, que apareceu na categoria CABINET. A G1X FOUR
-recusou o par VXTB3 e IR CAB com PROCESS OVERFLOW. Veja o novo
-[teste de IR Lite no Android](../apps/neural-four-android/README.md). Há risco de
+recusou o par VXTB3 e IR CAB com PROCESS OVERFLOW. O IR Lite de 512 amostras funcionou
+com o VXTB3. Consulte o [guia para Android](../apps/neural-four-android/README.md). Há risco de
 travamento ou falha de inicialização sem recuperação garantida.
 
 Use a pasta portátil original v1.2.3 e o mesmo plano usado para instalar
@@ -449,7 +449,9 @@ manter as etapas separadas. Essa opção original incorpora o gabinete ao NAM.
 O teste test_g1x_chain liga o núcleo Compact ao FIR em blocos de 16 amostras,
 com pesos sintéticos e WAV de teste. O limite de 1536 coeficientes reproduz o
 limite do leitor WAV do projeto. A carga e a memória disponíveis na pedaleira
-ainda não foram medidas. A combinação com IR Lite aguarda teste físico.
+ainda não foram medidas. O usuário confirmou que o VXTB3 e o IR Lite
+funcionam juntos sem sobrecarga. A reinicialização com o par salvo e o uso
+de outros amplificadores ainda precisam de teste físico.
 
 ## Validação local
 

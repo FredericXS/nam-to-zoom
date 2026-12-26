@@ -16,7 +16,7 @@ javac -encoding UTF-8 -source 8 -target 8 -Xlint:-options -bootclasspath "$ANDRO
 "$BUILD_TOOLS/d8" --min-api 26 --lib "$ANDROID_JAR" --output "$D/dex" "$D"/classes/io/github/fredericxs/neuralfour/*.class
 zip -qj "$D/base.apk" "$D/dex/classes.dex"
 "$BUILD_TOOLS/zipalign" -f 4 "$D/base.apk" "$D/aligned.apk"
-OUT=../../release/NeuralFour-0.3.0.apk
+OUT=../../release/NeuralFour-0.4.0.apk
 "$BUILD_TOOLS/apksigner" sign --ks "$FOUR_KEYSTORE" --ks-pass env:FOUR_PASS --out "$OUT" "$D/aligned.apk"
 "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$OUT"
 sha256sum "$OUT"

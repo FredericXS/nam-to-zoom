@@ -22,6 +22,8 @@ public final class MainActivity extends Activity {
         FG=0xfff4f7f8, DIM=0xffb4c1c5, LINE=0xff344147, GOLD=0xffffbf87;
     Four.Result result;
     Cab cabinet;
+    Nam capture;
+    String namStatus="";
     String wavName="", wavStatus="";
     boolean writing, preparing, blocked, done;
     File saved;
@@ -64,9 +66,9 @@ public final class MainActivity extends Activity {
         int pad=dp(22); v.setPadding(pad,pad,pad,pad); v.setBackground(shape(PANEL,20));
     }
     @Override public void onCreate(Bundle b) {super.onCreate(b);
-        File[] dirs=getNoBackupFilesDir().listFiles((dir,name)->name.startsWith("IR-"));
+        File[] dirs=getNoBackupFilesDir().listFiles((dir,name)->name.startsWith("IR-") || name.startsWith("NAM-"));
         if(dirs!=null) for(File d:dirs)
-            if((new File(d,"N2ZCAB.ZD2").isFile() || new File(d,"N2ZLIT.ZD2").isFile()) && (saved==null || saved.lastModified()<d.lastModified())) saved=d;
+            if(Install.backupTarget(d)!=null && (saved==null || saved.lastModified()<d.lastModified())) saved=d;
         layout();}
     @Override public void onConfigurationChanged(Configuration c) {super.onConfigurationChanged(c); layout();}
     void layout() {
@@ -88,7 +90,7 @@ public final class MainActivity extends Activity {
         add(top,logo,dp(40),dp(40),0,0);
         TextView brand=label(top,"   Neural Four",21,FG,true,0);
         brand.setLayoutParams(new LinearLayout.LayoutParams(0,WRAP_CONTENT,1));
-        TextView badge=label(top,writing?"GRAVANDO":"IR • TESTE",11,writing?GOLD:MINT,true,0);
+        TextView badge=label(top,writing?"GRAVANDO":"NAM + IR",11,writing?GOLD:MINT,true,0);
         badge.setLayoutParams(new LinearLayout.LayoutParams(WRAP_CONTENT,WRAP_CONTENT));
         badge.setLetterSpacing(.10f); badge.setBackground(shape(TINT,20));
         badge.setPadding(dp(13),dp(8),dp(13),dp(8));
@@ -109,11 +111,33 @@ public final class MainActivity extends Activity {
         add(body,new View(this),wide?dp(20):1,wide?1:dp(18),0,0);
         LinearLayout right=add(body,box(1),wide?0:MATCH_PARENT,WRAP_CONTENT,0,wide?1.2f:0);
         card(right);
+        label(right,"Amplificadores NAM",23,FG,true,0);
+        label(right,"AMP  •  Compact 44,1 kHz",15,MINT,true,4);
+        if(!busy && !blocked) {
+            label(right,"Escolha um .nam Compact ou um N2ZBANK.ZD2 de um modelo. Capturas originais de 48 kHz exigem conversão prévia.",14,DIM,false,8);
+            button(right,capture==null?"Escolher captura":"Trocar captura",false,v->{
+                Intent picker=new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*");
+                picker.addCategory(Intent.CATEGORY_OPENABLE);
+                startActivityForResult(picker,82);
+            });
+            if(!namStatus.isEmpty()) label(right,namStatus,15,capture==null && !done?GOLD:FG,true,10);
+            if(capture!=null) {
+                if(result==null) label(right,"Consulte a pedaleira para verificar o catálogo.",14,DIM,false,8);
+                else if(!result.nam || result.free<Install.AMP_MIN)
+                    label(right,"Exige o VXTB3 e 36.810 bytes livres.",14,GOLD,false,8);
+                else {
+                    int slot=Install.available(result);
+                    if(slot==0) label(right,"As quatro posições adicionais estão ocupadas.",14,GOLD,false,8);
+                    else button(right,"Revisar instalação de N"+slot+" "+capture.label,true,v->confirmAmp(slot));
+                }
+            }
+        }
+        add(right,new View(this),MATCH_PARENT,dp(22),0,0);
         boolean useLite=result!=null && result.cab;
         label(right,useLite?"IR Lite":"IR CAB",23,FG,true,0);
-        label(right,useLite?"CABINET  •  Para usar com o VXTB3":"Gabinete independente  •  WAV mono",15,MINT,true,4);
+        label(right,useLite?"CABINET  •  Para usar com um NAM":"Gabinete independente  •  WAV mono",15,MINT,true,4);
         if(useLite && result.lite) {
-            label(right,"Use NAM VXTB3 → IR Lite. Deixe IR CAB e outros efeitos fora do patch.",16,FG,true,8);
+            label(right,"Use um único NAM → IR Lite. Deixe IR CAB e outros efeitos fora do patch.",16,FG,true,8);
         }
         if(!busy && (!useLite || !result.lite) && !wavStatus.isEmpty()) label(right,wavStatus,15,cabinet!=null?FG:GOLD,false,10);
         if(!busy && !blocked && useLite && !result.lite && cabinet!=null && cabinet.lite()) {
@@ -146,7 +170,7 @@ public final class MainActivity extends Activity {
         label(right,"Catálogo de efeitos",23,FG,true,0);
         stats=label(right,"",16,DIM,false,8);
         catalogue=add(right,box(1),MATCH_PARENT,WRAP_CONTENT,12,0);
-        label(page,"Neural Four  0.3.0     /     Teste local para firmware 2.00",12,DIM,false,18);
+        label(page,"Neural Four  0.4.0     /     Teste local para firmware 2.00",12,DIM,false,18);
         setContentView(scroll); refresh();
     }
     class Pedal extends View {
@@ -189,7 +213,7 @@ public final class MainActivity extends Activity {
     }
     void refresh() {
         boolean ok=result!=null;
-        state.setText(blocked?"Mantenha USB e alimentação":writing?"Instalando IR…":preparing?"Preparando WAV…":busy?"Consultando…":failed?"Operação interrompida":done?"IR instalado":ok?"Leitura concluída":"Pronto para conectar");
+        state.setText(blocked?"Mantenha USB e alimentação":writing?"Instalando efeito…":preparing?"Preparando arquivo…":busy?"Consultando…":failed?"Operação interrompida":done?"Efeito instalado":ok?"Leitura concluída":"Pronto para conectar");
         state.setTextColor(failed?GOLD:ok?MINT:FG);
         hint.setText(detail);
         run.setText(busy?"Aguarde…":ok?"Atualizar leitura":"Consultar pedaleira");
@@ -203,7 +227,7 @@ public final class MainActivity extends Activity {
             label(catalogue,"01     Identificar a Zoom",16,FG,true,10);
             label(catalogue,"02     Consultar a memória",16,FG,true,20);
             label(catalogue,"03     Verificar o catálogo",16,FG,true,20);
-            label(catalogue,"A consulta e a escolha do WAV são locais. A gravação do IR exige confirmação separada.",14,DIM,false,28);
+            label(catalogue,"Você pode abrir o arquivo sem USB. A gravação exige confirmação separada.",14,DIM,false,28);
             return;
         }
         stats.setText(result.installed+" instalados de "+result.effects.size()+" no catálogo");
@@ -245,7 +269,7 @@ public final class MainActivity extends Activity {
         if(!"content".equals(uri.getScheme())) return;
         if(request==81 && saved!=null) {
             try(ZipOutputStream zip=new ZipOutputStream(getContentResolver().openOutputStream(uri))) {
-                String target=new File(saved,"N2ZLIT.ZD2").isFile()?"N2ZLIT.ZD2":"N2ZCAB.ZD2";
+                String target=Install.backupTarget(saved);
                 for(String name:new String[]{"FLST_SEQ.ZT2","previsto.bin",target}) {
                     zip.putNextEntry(new ZipEntry(name));
                     try(InputStream in=new FileInputStream(new File(saved,name))) {
@@ -258,6 +282,23 @@ public final class MainActivity extends Activity {
                 return;
             }
             Toast.makeText(this,"Cópia exportada",Toast.LENGTH_SHORT).show();
+        }
+        if(request==82 && !blocked) {
+            busy=true; preparing=true; capture=null; namStatus=""; done=false;
+            layout();
+            new Thread(()->{
+                String name="AMP";
+                try(Cursor c=getContentResolver().query(uri,new String[]{OpenableColumns.DISPLAY_NAME},null,null,null)) {
+                    if(c!=null && c.moveToFirst() && c.getString(0)!=null) name=c.getString(0);
+                } catch(Exception ignored) {}
+                try(InputStream in=getContentResolver().openInputStream(uri)) {
+                    Nam n=ImportNam.parse(Cab.bytes(in,4194304),name);
+                    runOnUiThread(()->namReady(n,n.label+"  •  659 pesos  •  "+n.hash.substring(0,12)));
+                } catch(Exception e) {
+                    runOnUiThread(()->namReady(null,"Arquivo recusado • "+e.getMessage()));
+                }
+            },"Four-NAM").start();
+            return;
         }
         if(request!=80 || blocked) return;
         busy=true; preparing=true; cabinet=null; wavName="IR selecionado"; wavStatus="Lendo o arquivo…";
@@ -279,6 +320,34 @@ public final class MainActivity extends Activity {
         if(isDestroyed()) return;
         busy=false; preparing=false; cabinet=c; wavStatus=text;
         layout();
+    }
+    void namReady(Nam n,String message) {
+        if(isDestroyed()) return;
+        busy=false; preparing=false; capture=n; namStatus=message;
+        layout();
+    }
+    void confirmAmp(int slot) {
+        if(busy || blocked || result==null || capture==null || Install.available(result)!=slot) return;
+        EditText phrase=new EditText(this);
+        phrase.setSingleLine(true);
+        phrase.setHint("INSTALAR NAM");
+        Install job=new Install(capture,slot,result.hash,getNoBackupFilesDir());
+        AlertDialog dialog=new AlertDialog.Builder(this)
+            .setTitle("Adicionar "+job.title()+" em AMP")
+            .setMessage("Compact • 18.560 bytes • "+capture.hash.substring(0,12)+"\n\n"
+                +"Adiciona outro amplificador e atualiza o catálogo. Mantém o VXTB3 e os gabinetes. "
+                +"Esta instalação é experimental. Uma falha pode impedir a inicialização, sem recuperação garantida.\n\n"
+                +"Use um patch original, AUTO SAVE desligado, volume baixo e alimentação estável. "
+                +"Não feche o app nem desconecte o USB.\n\nDigite INSTALAR NAM para autorizar.")
+            .setView(phrase).setNegativeButton("Cancelar",null).setPositiveButton("Instalar",null).create();
+        dialog.show();
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+            if(!"INSTALAR NAM".equals(phrase.getText().toString().trim())) {
+                phrase.setError("Digite INSTALAR NAM ou cancele."); return;
+            }
+            dialog.dismiss();
+            scan(job);
+        });
     }
     void confirmInstall() {
         if(busy || blocked || result==null || cabinet==null || result.lite || cabinet.lite()!=result.cab) return;
@@ -312,8 +381,8 @@ public final class MainActivity extends Activity {
         }
         busy=true; writing=job!=null; failed=false; done=false; result=null;
         detail="Mantenha o app aberto e o USB conectado.";
-        report="Neural Four 0.3.0 • Android "+Build.VERSION.RELEASE+" • "+Build.MODEL;
-        if(writing) report+="\n"+cabinet.name()+" • "+cabinet.summary+"\nSHA256 IR "+cabinet.hash;
+        report="Neural Four 0.4.0 • Android "+Build.VERSION.RELEASE+" • "+Build.MODEL;
+        if(writing) report+="\n"+job.info();
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         layout();
         new Thread(()->{
@@ -332,7 +401,7 @@ public final class MainActivity extends Activity {
                         wavName="Origem • IR CAB instalado";
                         wavStatus=prepared==null?"":prepared.summary;
                     }
-                    String status=job==null?"":cabinet.lite()?"IR LITE INSTALADO • VXTB3 e IR CAB intactos\n":
+                    String status=job==null?"":job.slot>0?"NAM INSTALADO • "+job.title()+" • módulos anteriores conferidos\n":cabinet.lite()?"IR LITE INSTALADO • VXTB3 e IR CAB intactos\n":
                         "IR INSTALADO • VXTB3 intacto\n";
                     finishRead(r,status+r.report()+(prepared==null?"":"\nIR Lite preparado • "+prepared.summary),job);
                 });
@@ -351,6 +420,10 @@ public final class MainActivity extends Activity {
         if(!blocked) getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if(job!=null && job.backup!=null) saved=job.backup;
         busy=false; writing=false; done=job!=null && r!=null; result=r; failed=r==null;
+        if(done && job.slot>0) {
+            namStatus=job.title()+" instalado. Use um NAM por patch.";
+            capture=null;
+        }
         report+="\n"+message;
         detail=failed?message:"Firmware 2.00  •  "+Math.round(r.free/1024f)+" KiB livres\nNAM "+(r.nam?"registrado":"ausente")+"  •  IR CAB "+(r.cab?"registrado":"ausente")+(r.lite?"  •  IR Lite registrado":"");
         layout();

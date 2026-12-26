@@ -48,7 +48,9 @@ public class Trial implements Install.Port {
             try { new Cab(base,template,small); throw new AssertionError("accepted altered cabinet"); }
             catch(IOException expected) {}
         }
-        Install job=new Install(c,args[2],dir.toFile());
+        boolean amp=args.length>4;
+        Install job=amp?new Install(new Nam(Files.readAllBytes(dir.resolve("weights.bin")),"TEST"),
+                Integer.parseInt(args[4]),args[2],dir.toFile()):new Install(c,args[2],dir.toFile());
         try {
             Four.Result r=job.run(new Trial(),s->{});
             if(!args[1].equals("ok") || !r.nam || !r.cab || r.lite!=lite || !job.verified)

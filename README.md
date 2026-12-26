@@ -1,17 +1,20 @@
 # Zoom Neural Four · G1X FOUR 2.00
 
 Fork experimental do [nam2zoom v1.2.3](https://github.com/freelender/nam-to-zoom/tree/v1.2.3).
-A branch `g1x-four` permite ler e comparar o catálogo de efeitos e simular
-a inclusão e a remoção de um banco Compact de um modelo em memória.
+A branch `g1x-four` acrescenta suporte experimental à G1X FOUR com firmware 2.00.
 
-[Neural Four para Android](apps/neural-four-android/README.md) permite testar a leitura da G1X via USB OTG.
-A consulta com a versão 0.1.0 funcionou no Galaxy Tab S9 FE com Android 16.
-A versão 0.2.1 instalou IR CAB pelo tablet. O par VXTB3 e IR CAB gerou
-PROCESS OVERFLOW mesmo sem outros efeitos. O [APK 0.3.0](release/NeuralFour-0.3.0.apk)
-prepara um gabinete independente de 512 amostras a partir do IR instalado.
-O teste de IR Lite na pedaleira está pendente.
+[Neural Four para Android](apps/neural-four-android/README.md) · [APK 0.4.0](release/NeuralFour-0.4.0.apk)
 
-**A instalação geral na G1X FOUR está desativada.** O [teste restrito de um NAM](docs/G1X-FOUR.md#teste-restrito-de-um-nam)
+No Galaxy Tab S9 FE com Android 16, a conexão MIDI USB via OTG funcionou.
+Com três slots vazios, **NAM VXTB3 → IR Lite** funcionou na G1X FOUR
+sem PROCESS OVERFLOW. O gabinete longo IR CAB gerou sobrecarga com o mesmo
+amplificador. Os blocos AMP e CABINET são independentes.
+
+A versão 0.4.0 permite testar a inclusão de amplificadores Compact adicionais
+pelo tablet, mantendo o VXTB3 instalado. Esta versão passou por simulações
+e aguarda teste físico. A conversão de originais de 48 kHz continua externa.
+
+**O instalador geral do desktop permanece desativado para a G1X FOUR.** O [teste restrito de um NAM](docs/G1X-FOUR.md#teste-restrito-de-um-nam)
 usa um utilitário separado e aceita apenas um módulo identificado pelo SHA-256.
 Há risco de impedir a inicialização do aparelho. O botão Build effect ainda gera
 arquivos para MS Plus. O [ensaio offline com dois ZD2](docs/G1X-FOUR.md#ensaio-offline-com-dois-zd2)

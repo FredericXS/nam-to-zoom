@@ -22,7 +22,7 @@ CAT,BANK,CAB = ir.CAT,ir.BANK_NAME,ir.CAB_NAME
 with tempfile.TemporaryDirectory() as tmp:
     d=Path(tmp)
     subprocess.run(['javac','-encoding','UTF-8','-d',tmp,
-                    *(str(APP/'src'/f'{x}.java') for x in ('Cab','Install','Four','Discovery')),
+                    *(str(APP/'src'/f'{x}.java') for x in ('Cab','Install','Four','Discovery','Nam')),
                     str(APP/'tests/Trial.java')],check=True)
     cmd=['java','-cp',tmp,'io.github.fredericxs.neuralfour.Trial',tmp]
     app=ROOT/'release/G1X-IR.pyz'
@@ -55,12 +55,39 @@ with tempfile.TemporaryDirectory() as tmp:
     standard=['ok','nam','catalogue','occupied','storage','corrupt','lost','retry','index_lost',
                  'other_marker','other_shape','ref_present','short','unexpected_code','late_change',
                  'occupied_other_marker','catalogue_error','all_zero']
-    for lite,mode in ([(False,m) for m in standard]+[(True,m) for m in standard+['changed_source']]):
+    for slot,mode in ([(0,m) for m in standard]+[(1,m) for m in standard+['changed_source']]
+                     +[(2,m) for m in standard+['duplicate','collision','occupied_id']]
+                     +[(3,'duplicate_amp'),(3,'ok'),(4,'ok'),(5,'ok')]):
+        lite=slot>=1
+        amp=slot>=2
         old,new,CAB=(extended,with_lite,LITE_NAME) if lite else (baseline,extended,ir.CAB_NAME)
         checked=None
         checks=0
         files={CAT:old,BANK:bank}
         if lite: files[ir.CAB_NAME]=full if mode!='changed_source' else bytes(len(full))
+        if amp:
+            files[LITE_NAME]=(d/'prepared.bin').read_bytes()
+            old=with_lite
+            for prev in range(2,slot):
+                name=f'N2ZAM{prev}.ZD2'
+                old=ir._flst().zoomzt2.zoomzt2().add_effect(old,name,'0.01',0x04001787+(prev<<8))
+                files[name]=(d/name).read_bytes()
+            CAB=f'N2ZAM{slot}.ZD2'
+            amp_id=0x04001787+(slot<<8)
+            if mode in ('collision','occupied_id'):
+                name='n2zam2.ZD2' if mode=='collision' else 'OTHER.ZD2'
+                old=ir._flst().zoomzt2.zoomzt2().add_effect(old,name,'0.01',amp_id+(1 if mode=='collision' else 0))
+            files[CAT]=old
+            new=None if mode in ('collision','occupied_id') else ir._flst().zoomzt2.zoomzt2().add_effect(old,CAB,'0.01',amp_id)
+            weights=bytearray(bank[12334:12334+659*4])
+            if mode!='duplicate':
+                if len(sys.argv)>2:
+                    weights[:]=Path(sys.argv[2]).read_bytes()
+                if slot!=2 or len(sys.argv)==2:
+                    weights[0]^=2 if mode=='duplicate_amp' else slot
+                if mode=='duplicate_amp':
+                    weights[:]=files['N2ZAM2.ZD2'][12334:12334+659*4]
+            (d/'weights.bin').write_bytes(weights)
         if mode=='nam': files[BANK]=bytes(len(bank))
         if mode in ('occupied','occupied_other_marker'): files[CAB]=b'reserved'
         if mode=='ref_present': files['NFCK021.ZD2']=b'reserved'
@@ -70,7 +97,7 @@ with tempfile.TemporaryDirectory() as tmp:
         if mode in ('index_lost','lost'):
             pedal.fault=Fault('dead',name=CAT if mode=='index_lost' else CAB,sub=ir.fs.SUB_WRITE_BLOCK,block=2)
         sha='invalid' if mode=='catalogue' else hashlib.sha256(old).hexdigest()
-        proc=subprocess.Popen(cmd+['ok' if mode in success else mode,sha]+(['lite'] if lite else []),stdin=subprocess.PIPE,stdout=subprocess.PIPE)
+        proc=subprocess.Popen(cmd+['ok' if mode in success else mode,sha]+(['lite'] if lite else [])+([str(slot)] if amp else []),stdin=subprocess.PIPE,stdout=subprocess.PIPE)
         while True:
             n=proc.stdout.read(4)
             if not n: break
@@ -117,6 +144,17 @@ with tempfile.TemporaryDirectory() as tmp:
             z=parse_zd2_bytes(cab)
             assert z.checksum_valid and z.effect_id==LITE_ID and z.dspload==48 and z.name=='IR Lite'
             assert len(cab)==7382 and np.frombuffer(cab,dtype='<f4',count=512,offset=3078)[0]==.5
+        if amp:
+            assert pedal.files[LITE_NAME]==files[LITE_NAME]
+            if mode in success:
+                cab=pedal.files[CAB]
+                z=parse_zd2_bytes(cab)
+                assert len(cab)==18560 and z.checksum_valid and z.effect_id==amp_id and z.dspload==150
+                assert z.name==f'N{slot} TEST' and cab[12334:12334+659*4]==weights
+                assert cab[11590:11602]==z.name.encode().ljust(12,b'\0')
+                for i,(a,b) in enumerate(zip(bank,cab)):
+                    assert a==b or 8<=i<12 or 96<=i<111 or 11590<=i<11602 or 12334<=i<14970
+                (d/CAB).write_bytes(cab)
         if mode in success:
             assert checks==3
             assert pedal.files=={**files,CAT:new,CAB:cab} and pedal.pcmode==0

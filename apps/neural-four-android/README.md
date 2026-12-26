@@ -1,6 +1,6 @@
-# Neural Four para Android · 0.3.0
+# Neural Four para Android · 0.4.0
 
-[Baixar atualização](../../release/NeuralFour-0.3.0.apk) · [Leitor 0.1.0](../../release/NeuralFour-0.1.0.apk)
+[Baixar atualização](../../release/NeuralFour-0.4.0.apk) · [Leitor 0.1.0](../../release/NeuralFour-0.1.0.apk)
 
 O leitor 0.1.0 identificou uma G1X FOUR 2.00 pelo MIDI USB no Galaxy Tab S9 FE
 com Android 16 e obteve duas leituras idênticas do índice com os CRCs válidos.
@@ -10,9 +10,42 @@ consulta a lista de dispositivos MIDI mesmo que a lista USB esteja vazia.
 O Android 0.2.1 instalou IR CAB e verificou o índice e os dois arquivos
 em uma G1X FOUR 2.00. Com três slots vazios, o patch VXTB3 → IR CAB
 mostrou PROCESS OVERFLOW. A versão 0.3.0 oferece um segundo gabinete,
-IR Lite. **O teste de IR Lite na pedaleira está pendente.**
+IR Lite. **O usuário confirmou áudio com VXTB3 → IR Lite sem PROCESS OVERFLOW.**
+A reinicialização foi confirmada com o VXTB3 sozinho. A versão 0.4.0
+e os amplificadores adicionais ainda aguardam teste físico.
 Uma interrupção ao substituir o índice ou um módulo incompatível pode impedir
 a inicialização da pedaleira. A cópia de segurança não garante recuperação.
+
+## Adicionar outra captura pelo tablet
+
+1. Atualize o APK sobre a instalação atual. Você pode tocar em **Escolher captura**
+   sem a pedaleira. Use um `.nam` Compact de 3 canais, 14 camadas e 659 pesos a
+   44,1 kHz ou o `N2ZBANK.ZD2` de um único modelo Compact gerado pelo nam2zoom
+   v1.2.3. Um original de 48 kHz exige treino externo. No desktop, deixe
+   Cabinet IR vazio e selecione o arquivo de saída em Converted_NAM/Compact.
+2. Confira o nome e a identificação dos pesos. Para um arquivo NAM, use um
+   nome curto. Os primeiros cinco caracteres alfanuméricos viram o rótulo.
+3. Com alimentação estável, selecione um patch original, desligue AUTO SAVE,
+   silencie a saída e conecte o OTG. Toque em **Consultar pedaleira**.
+   São necessários o VXTB3 da primeira instalação e 36.810 bytes livres.
+4. **Revisar instalação** mostra o nome do novo AMP. Só se aceitar o risco de
+   falha de inicialização, digite `INSTALAR NAM` e toque em **Instalar**.
+   Mantenha a alimentação, o app em primeiro plano e o USB conectado.
+5. Aguarde **NAM INSTALADO**. Se a gravação falhar, não repita nem reinicie.
+   Mantenha a conexão e a alimentação, copie o relatório e exporte a cópia.
+6. Em outro patch, teste o novo AMP seguido de **IR Lite**, com volume baixo.
+   Deixe os outros três slots vazios. Use um amplificador por vez. Mantenha
+   o patch do VXTB3 intacto e não salve o teste até conferir o áudio.
+
+As posições N2 a N5 são entradas de catálogo. O app usa a primeira livre
+entre N2ZAM2.ZD2 e N2ZAM5.ZD2 com IDs de 0x04001987 a 0x04001C87.
+A importação é local, limitada a 4 MiB. O aplicativo lê somente os pesos
+e o rótulo do banco compatível. O código do amplificador vem do VXTB3
+com SHA-256 verificado na própria pedaleira. Os pesos são comparados com
+os dos amplificadores já instalados para impedir duplicatas. O app bloqueia
+um arquivo de destino preexistente, salva o índice anterior e o previsto
+e relê os módulos após a gravação. A cópia contém dados pessoais da captura.
+A inclusão não altera patches. Não há remoção automática nesta versão.
 
 ## IR Lite com o VXTB3 e o IR CAB já instalados
 
@@ -154,4 +187,11 @@ O teste `python tests/trial.py` verifica o conversor com NumPy e SoundFile.
 Adicione o caminho de um plano privado do VXTB3 como argumento para executar
 as transferências com o simulador do SDK de desenvolvimento. O pacote
 G1X-IR.pyz do repositório fornece o molde durante a compilação. A assinatura
-da versão 0.3.0 é a mesma usada em 0.1.0.
+da versão 0.4.0 é a mesma usada em 0.3.0.
+
+Para o teste do importador JVM, rode `python tests/imports.py /caminho/android-json.jar`
+com o org.json compatível com Android (por exemplo, com.vaadin.external.google
+android-json 0.0.20131108.vaadin1). O app usa o org.json nativo do sistema.
+A simulação com o plano privado cobre 62 casos de transferência. O segundo
+argumento opcional de trial.py aceita 659 pesos float32 little-endian para
+testar uma captura alternativa. Nenhuma simulação grava na pedaleira.
