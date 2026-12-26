@@ -1,57 +1,86 @@
-# Neural Four para Android · 0.4.0
+# Neural Four para Android · 0.5.0
 
-[Baixar atualização](../../release/NeuralFour-0.4.0.apk) · [Leitor 0.1.0](../../release/NeuralFour-0.1.0.apk)
+[Baixar o APK para Android ARM64](../../release/NeuralFour-0.5.0.apk) · [Versão 0.4.0](../../release/NeuralFour-0.4.0.apk)
 
-O leitor 0.1.0 identificou uma G1X FOUR 2.00 pelo MIDI USB no Galaxy Tab S9 FE
-com Android 16 e obteve duas leituras idênticas do índice com os CRCs válidos.
-A versão 0.2.1 mantém o MIDI nativo, espera até seis segundos pela porta e
-consulta a lista de dispositivos MIDI mesmo que a lista USB esteja vazia.
+A aba **Capturas** converte arquivos NAM no tablet e guarda os resultados em uma
+biblioteca privada. A aba **Zoom e IR** mantém o leitor, os relatórios, as cópias
+de instalação e os gabinetes. O aplicativo não requer servidor, PC ou login.
 
-O Android 0.2.1 instalou IR CAB e verificou o índice e os dois arquivos
-em uma G1X FOUR 2.00. Com três slots vazios, o patch VXTB3 → IR CAB
-mostrou PROCESS OVERFLOW. A versão 0.3.0 oferece um segundo gabinete,
-IR Lite. **O usuário confirmou áudio com VXTB3 → IR Lite sem PROCESS OVERFLOW.**
-A reinicialização foi confirmada com o VXTB3 sozinho. A versão 0.4.0
-e os amplificadores adicionais ainda aguardam teste físico.
-Uma interrupção ao substituir o índice ou um módulo incompatível pode impedir
-a inicialização da pedaleira. A cópia de segurança não garante recuperação.
+## Importar e instalar
 
-## Adicionar outra captura pelo tablet
-
-1. Atualize o APK sobre a instalação atual. Você pode tocar em **Escolher captura**
-   sem a pedaleira. Use um `.nam` Compact de 3 canais, 14 camadas e 659 pesos a
-   44,1 kHz ou o `N2ZBANK.ZD2` de um único modelo Compact gerado pelo nam2zoom
-   v1.2.3. Um original de 48 kHz exige treino externo. No desktop, deixe
-   Cabinet IR vazio e selecione o arquivo de saída em Converted_NAM/Compact.
-2. Confira o nome e a identificação dos pesos. Para um arquivo NAM, use um
-   nome curto. Os primeiros cinco caracteres alfanuméricos viram o rótulo.
-3. Com alimentação estável, selecione um patch original, desligue AUTO SAVE,
-   silencie a saída e conecte o OTG. Toque em **Consultar pedaleira**.
-   São necessários o VXTB3 da primeira instalação e 36.810 bytes livres.
-4. **Revisar instalação** mostra o nome do novo AMP. Só se aceitar o risco de
-   falha de inicialização, digite `INSTALAR NAM` e toque em **Instalar**.
-   Mantenha a alimentação, o app em primeiro plano e o USB conectado.
-5. Aguarde **NAM INSTALADO**. Se a gravação falhar, não repita nem reinicie.
+1. Atualize o APK sobre a versão anterior sem desinstalar. Para converter,
+   a pedaleira pode ficar desconectada. Deixe o tablet com carga suficiente.
+2. Em **Capturas**, toque em **Importar .nam** e escolha até oito originais.
+   Cada arquivo pode ter até 8 MiB. A conversão é automática e um arquivo já
+   preparado volta da biblioteca. A fila processa um arquivo por vez e pode
+   demorar vários minutos. **Cancelar fila** preserva os resultados concluídos.
+3. Selecione uma captura pronta. Confira o nome, a taxa de origem e o resultado.
+   **Renomear** altera o rótulo de até cinco caracteres no tablet. **Exportar .nam**
+   salva uma cópia Compact compatível com o nam2zoom. Ambas as etapas são opcionais.
+   **Retirar da biblioteca** apaga só a cópia local. O original fica intacto.
+4. Para instalar, use a G1X FOUR 2.00 com o VXTB3 da primeira instalação e
+   ao menos 36.810 bytes livres. Selecione um patch de fábrica, desligue AUTO SAVE
+   e silencie a saída. Use alimentação estável e OTG com cabo de dados.
+   **Consultar pedaleira** faz uma leitura e volta à captura selecionada.
+5. **Revisar instalação** mostra o destino AMP. É uma gravação experimental.
+   Um erro de escrita no catálogo ou módulo incompatível pode impedir a
+   inicialização, sem recuperação garantida. Só se aceitar o risco, digite
+   `INSTALAR NAM` e toque em **Instalar**. Mantenha a alimentação, o app
+   aberto em primeiro plano e o USB conectado.
+6. Aguarde **NAM INSTALADO**. Se a gravação falhar, não repita nem reinicie.
    Mantenha a conexão e a alimentação, copie o relatório e exporte a cópia.
-6. Em outro patch, teste o novo AMP seguido de **IR Lite**, com volume baixo.
-   Deixe os outros três slots vazios. Use um amplificador por vez. Mantenha
-   o patch do VXTB3 intacto e não salve o teste até conferir o áudio.
+7. Em outro patch, teste o novo AMP seguido de **IR Lite** com volume baixo.
+   Deixe os outros três slots vazios. Use um amplificador por vez e preserve
+   o patch do VXTB3. Não salve o primeiro teste antes de conferir o áudio.
 
-As posições N2 a N5 são entradas de catálogo. O app usa a primeira livre
-entre N2ZAM2.ZD2 e N2ZAM5.ZD2 com IDs de 0x04001987 a 0x04001C87.
-A importação é local, limitada a 4 MiB. O aplicativo lê somente os pesos
-e o rótulo do banco compatível. O código do amplificador vem do VXTB3
-com SHA-256 verificado na própria pedaleira. Os pesos são comparados com
-os dos amplificadores já instalados para impedir duplicatas. O app bloqueia
-um arquivo de destino preexistente, salva o índice anterior e o previsto
-e relê os módulos após a gravação. A cópia contém dados pessoais da captura.
-A inclusão não altera patches. Não há remoção automática nesta versão.
+As posições N2 a N5 são quatro entradas adicionais do catálogo. O app usa a
+primeira livre entre N2ZAM2.ZD2 e N2ZAM5.ZD2, com IDs de 0x04001987 a
+0x04001C87. O código do amplificador vem do VXTB3 já instalado e identificado
+pelo SHA-256. O app verifica se os pesos já existem, bloqueia a sobrescrita do
+arquivo de destino, salva o índice anterior e o previsto e relê os módulos
+após a gravação. A inclusão preserva os patches. O app não remove efeitos da Zoom.
+
+## Conversão e limites
+
+* Um Compact de 3 canais, 14 camadas, 659 pesos e 44,1 kHz entra diretamente.
+  Um N2ZBANK.ZD2 Compact de um modelo do nam2zoom v1.2.3 também serve.
+  Nesse caso o importador aproveita só os pesos e o nome após validar o banco.
+* Outros originais compatíveis a 44,1 ou 48 kHz passam pelo
+  [NAM Core fixado pelo projeto](https://github.com/sdatkinson/NeuralAmpModelerCore/tree/0b3d3c97b0859a3a8c92a8628c4dd89a25eb5842).
+  O leitor aceita configurações mono de WaveNet, SlimmableContainer, LSTM,
+  Linear e Sequential. Valida dimensões, pesos e memória antes de carregar.
+  Há limites de tamanho e profundidade. Redes com DSP condicional, grupos
+  de convolução não unitários e FiLM ativo estão fora desse perfil.
+* Para SlimmableContainer, o motor usa o modelo de faixa completa (1,0).
+  O app usa um sinal sintético local de 54 segundos, reamostragem polifásica
+  e 20 mil atualizações Adam com três threads. O treino usa perda quadrática
+  ponderada e redução cossenoidal da taxa de aprendizado. O desktop usa outro
+  sinal, outra perda e outro otimizador de taxa. Os pesos podem diferir.
+* A estrutura Compact segue `training/a2-mid-44100/model.json`. O aplicativo
+  usa `dsp/nam_a2_compact/compact_pair.c` para avaliar os últimos nove segundos,
+  separados do treino e da escolha dos pesos. Segue os critérios de
+  `tools/nam2zoom/adapt.py` com ESR de até 5% e correlação mínima de 0,95.
+  ESR é a energia do erro dividida pela energia da referência. A conversão
+  fica bloqueada se falhar. O teste sintético não mede fidelidade perceptiva
+  e não garante compatibilidade física. Arquivos Compact diretos não passam
+  por nova destilação e não recebem uma pontuação de fidelidade.
+* O app não incorpora o IR durante a conversão. Prefira capturas sem gabinete
+  para usar o IR Lite como bloco independente.
+
+## Verificação física e versões
+
+A consulta USB funcionou com o Galaxy Tab S9 FE e Android 16 na versão 0.1.0.
+O Android 0.2.1 instalou IR CAB. Mesmo com três slots vazios, a combinação
+VXTB3 → IR CAB mostrou PROCESS OVERFLOW. Na versão 0.3.0, **VXTB3 → IR Lite**
+funcionou sem sobrecarga. A reinicialização foi confirmada com o VXTB3 sozinho.
+A conversão 0.5.0 passou por integração em Linux via JVM e JNI. A execução
+no tablet e a instalação dos AMPs adicionais ainda aguardam teste físico.
 
 ## IR Lite com o VXTB3 e o IR CAB já instalados
 
 1. Descarte as alterações do patch em sobrecarga, selecione um patch original,
    desligue AUTO SAVE e silencie o amplificador. Mantenha a alimentação estável.
-2. Atualize sobre o APK 0.2.1 e toque em **Consultar pedaleira**. O app lê
+2. Em **Zoom e IR**, toque em **Consultar pedaleira**. O app lê
    o IR CAB instalado pelo USB, confere o molde e o CRC e prepara a versão
    curta sem gravar. Não precisa selecionar o WAV novamente.
 3. Confira a energia preservada. O corte pode alterar o timbre, especialmente
@@ -108,7 +137,7 @@ simuladas. O relatório da versão anterior não continha a resposta USB bruta.
 ## Consulta e preparo local
 
 1. Instale o APK sobre a versão anterior, sem apagar os dados do aplicativo.
-2. Feche outros apps MIDI e alimente a Zoom de forma estável. Deixe apenas uma
+2. Abra **Zoom e IR**. Feche outros apps MIDI e alimente a Zoom de forma estável. Deixe apenas uma
    Zoom conectada ao tablet pelo OTG com cabo de dados. Use o modo normal.
 3. Toque em **Consultar pedaleira**. O app verifica o firmware, o espaço livre e
    a igualdade de duas leituras de FLST_SEQ.ZT2. O indicador de NAM reconhece
@@ -159,13 +188,22 @@ Sem permissão de internet ou de leitura geral do armazenamento. A escolha
 de um arquivo usa o seletor do Android. O relatório copiável lista o modelo
 do tablet, a versão do Android, identificadores de produto e interfaces USB,
 totais, estado da leitura e hashes. O aplicativo não lê números de série.
-O APK inclui somente moldes de gabinete com todos os coeficientes zerados. Não contém a captura nem o IR pessoal.
+O APK inclui moldes de gabinete zerados e o motor de conversão. Nenhuma
+captura ou IR pessoal é distribuído. O app usa um serviço em primeiro plano
+e pode manter a CPU ativa durante o treino. A biblioteca em armazenamento
+privado guarda os pesos, o nome, os hashes e os resultados. Os arquivos de
+exportação e as cópias de instalação podem conter dados pessoais.
 
 ## Compilação e testes
 
 Primeiro gere o molde com o comando de compilação do IR Lite descrito acima. O arquivo gerado fica fora do Git. O script `release/empty_cab_templates.py` prepara os dois moldes vazios para o APK.
 
-Use Python 3, JDK 21, Android SDK Platform 35, Build Tools 35.0.0 e zip. A partir desta pasta,
+Use Linux x86-64, Python 3, Git, JDK 21, Android SDK Platform 35, Build Tools
+35.0.0, NDK r27c e zip. Defina ANDROID_NDK_HOME para o NDK. O script
+`native/get_core.sh` obtém NAM Core e Eigen nas revisões fixadas. NAM_CORE
+pode apontar para uma cópia local nessas revisões. NF_OBJECTS pode apontar
+para um cache persistente de objetos, separado por compilador.
+A partir desta pasta,
 defina ANDROID_JAR como caminho absoluto para android.jar e BUILD_TOOLS como pasta
 das ferramentas. Defina FOUR_KEYSTORE e FOUR_PASS com uma chave privada própria e
 sua senha fora do repositório. Execute `./build.sh`. O Android exige a mesma chave
@@ -187,7 +225,7 @@ O teste `python tests/trial.py` verifica o conversor com NumPy e SoundFile.
 Adicione o caminho de um plano privado do VXTB3 como argumento para executar
 as transferências com o simulador do SDK de desenvolvimento. O pacote
 G1X-IR.pyz do repositório fornece o molde durante a compilação. A assinatura
-da versão 0.4.0 é a mesma usada em 0.3.0.
+da versão 0.5.0 é a mesma usada em 0.3.0 e 0.4.0.
 
 Para o teste do importador JVM, rode `python tests/imports.py /caminho/android-json.jar`
 com o org.json compatível com Android (por exemplo, com.vaadin.external.google
@@ -195,3 +233,15 @@ android-json 0.0.20131108.vaadin1). O app usa o org.json nativo do sistema.
 A simulação com o plano privado cobre 62 casos de transferência. O segundo
 argumento opcional de trial.py aceita 659 pesos float32 little-endian para
 testar uma captura alternativa. Nenhuma simulação grava na pedaleira.
+
+Para o teste integrado de conversão em Linux, instale g++, defina ANDROID_JSON
+para esse JAR, use uma pasta de saída nova e reserve a pasta para dados privados.
+O primeiro teste usa um original que precisa de treino. O segundo cobre o
+atalho de importação do Compact exportado.
+
+```sh
+export NF_OBJECTS=/tmp/nf-host
+bash tests/workspace.sh /tmp/nf-original /caminho/modelo.nam
+bash tests/workspace.sh /tmp/nf-compact /tmp/nf-original/out.nam direct
+python3 native/teacher_test.py "$NF_OBJECTS" "${NAM_CORE:-$NF_OBJECTS/core}"
+```

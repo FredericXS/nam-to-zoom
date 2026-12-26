@@ -3,16 +3,18 @@
 Fork experimental do [nam2zoom v1.2.3](https://github.com/freelender/nam-to-zoom/tree/v1.2.3).
 A branch `g1x-four` acrescenta suporte experimental à G1X FOUR com firmware 2.00.
 
-[Neural Four para Android](apps/neural-four-android/README.md) · [APK 0.4.0](release/NeuralFour-0.4.0.apk)
+[Neural Four para Android](apps/neural-four-android/README.md) · [APK 0.5.0](release/NeuralFour-0.5.0.apk)
 
 No Galaxy Tab S9 FE com Android 16, a conexão MIDI USB via OTG funcionou.
 Com três slots vazios, **NAM VXTB3 → IR Lite** funcionou na G1X FOUR
 sem PROCESS OVERFLOW. O gabinete longo IR CAB gerou sobrecarga com o mesmo
 amplificador. Os blocos AMP e CABINET são independentes.
 
-A versão 0.4.0 permite testar a inclusão de amplificadores Compact adicionais
-pelo tablet, mantendo o VXTB3 instalado. Esta versão passou por simulações
-e aguarda teste físico. A conversão de originais de 48 kHz continua externa.
+A versão 0.5.0 converte capturas NAM compatíveis de 44,1 ou 48 kHz no
+tablet ARM64. A biblioteca permite importar em lote, renomear, exportar e
+instalar um Compact por vez em até quatro novas posições AMP. A instalação
+usa o VXTB3 já presente na G1X FOUR 2.00. A conversão passou por testes em
+Linux. O APK 0.5.0 e os AMPs adicionais ainda aguardam teste físico.
 
 **O instalador geral do desktop permanece desativado para a G1X FOUR.** O [teste restrito de um NAM](docs/G1X-FOUR.md#teste-restrito-de-um-nam)
 usa um utilitário separado e aceita apenas um módulo identificado pelo SHA-256.
@@ -21,7 +23,6 @@ arquivos para MS Plus. O [ensaio offline com dois ZD2](docs/G1X-FOUR.md#ensaio-o
 gera um amplificador NAM e um gabinete IR independentes para análise local.
 O usuário confirmou áudio e controles do VXTB3 em uma G1X FOUR 2.00, inclusive após desligar e religar.
 O [teste de gabinete IR](docs/G1X-FOUR.md#gabinete-ir-após-o-vxtb3) usa um WAV local e preserva esse NAM.
-A execução simultânea dos blocos no DSP ainda precisa de validação.
 
 O [preparador de NAM para Windows](docs/G1X-FOUR.md#preparar-um-nam-sem-gravar-na-pedaleira) usa o banco convertido e o índice atual e salva um plano local com a gravação bloqueada.
 

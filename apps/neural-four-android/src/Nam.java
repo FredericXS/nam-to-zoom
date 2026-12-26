@@ -43,6 +43,7 @@ final class Nam {
         ensure(name.matches("[a-zA-Z0-9_-]{1,5}\\x00+"),"Rótulo do banco inválido");
         return new Nam(Arrays.copyOfRange(b,12267,12267+BYTES),name.trim().toUpperCase(java.util.Locale.ROOT));
     }
+    byte[] values() { return weights.clone(); }
     void distinct(byte[] existing) throws IOException {
         ensure(!Arrays.equals(weights,Arrays.copyOfRange(existing,OFFSET,OFFSET+BYTES)),
                 "Essa captura já está na pedaleira");

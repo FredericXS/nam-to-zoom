@@ -1,11 +1,16 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="io.github.fredericxs.neuralfour" android:versionCode="5" android:versionName="0.4.0">
+    package="io.github.fredericxs.neuralfour" android:versionCode="6" android:versionName="0.5.0">
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROCESSING"/>
+    <uses-permission android:name="android.permission.WAKE_LOCK"/>
     <uses-feature android:name="android.hardware.usb.host" android:required="true"/>
     <uses-feature android:name="android.software.midi" android:required="true"/>
     <application android:label="Neural Four" android:icon="@drawable/ic_launcher"
         android:theme="@style/ThemeFour" android:enableOnBackInvokedCallback="false" android:allowBackup="false" android:usesCleartextTraffic="false">
-        <activity android:name=".MainActivity" android:exported="true"
+        <service android:name=".BatchService" android:exported="false" android:foregroundServiceType="dataSync|mediaProcessing"/>
+        <activity android:launchMode="singleTop" android:name=".MainActivity" android:exported="true"
             android:configChanges="screenSize|smallestScreenSize|orientation|keyboardHidden|screenLayout|uiMode"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>

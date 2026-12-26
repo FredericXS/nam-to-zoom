@@ -9,6 +9,12 @@ livre voltou ao valor inicial. O usuário confirmou que o NAM VXTB3
 funcionou na G1X FOUR 2.00, com áudio e controles, inclusive após desligar e
 religar. Esse resultado vale para o módulo específico do teste.
 
+## Biblioteca e conversão no Android
+
+O [Neural Four 0.5.0](../apps/neural-four-android/README.md) prepara originais
+no tablet, valida o Compact e permite instalar novos AMPs ao lado do VXTB3.
+O procedimento abaixo continua restrito ao primeiro NAM no Windows.
+
 ## Teste restrito de um NAM
 
 **Risco de falha de inicialização sem recuperação garantida.** A gravação do índice
