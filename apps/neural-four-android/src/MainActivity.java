@@ -65,7 +65,8 @@ public final class MainActivity extends Activity {
     void card(LinearLayout v) {
         int pad=dp(22); v.setPadding(pad,pad,pad,pad); v.setBackground(shape(PANEL,20));
     }
-    private boolean managing;
+    private boolean managing,originals=true;
+    private StockPanel originalsPanel;
     private Rack rack;
     private Library.Mode mode=Library.Mode.FAST;
     private String rackNote="";
@@ -209,17 +210,20 @@ public final class MainActivity extends Activity {
         final Rack.Job plan;
         try { plan=new Rack.Job(rack); }
         catch(IOException e) { rackNote=e.getMessage(); layout(); return; }
-        String consent=plan.removing.isEmpty()?"INSTALAR":"APLICAR";
+        confirmChanges(new Install(plan,getNoBackupFilesDir()),plan.removing.isEmpty());
+    }
+    void confirmChanges(Install job,boolean onlyAdd) {
+        String consent=onlyAdd?"INSTALAR":"APLICAR";
         EditText text=new EditText(this); text.setSingleLine(true); text.setHint(consent);
         AlertDialog d=new AlertDialog.Builder(this).setTitle("Revisar alterações")
-            .setMessage(plan.description+"\n\n"+(plan.removing.isEmpty()?"":"Não use os efeitos a remover no patch atual. ")
+            .setMessage(job.description()+"\n\n"+(onlyAdd?"":"Não use os efeitos a remover no patch atual. ")
                 +"Selecione um patch de fábrica, desligue AUTO SAVE e silencie a saída. "
                 +"Uma interrupção na atualização do catálogo pode impedir a inicialização, sem recuperação garantida. "
                 +"Mantenha o app aberto, o USB e a alimentação conectados.\n\nDigite "+consent+" para confirmar.")
             .setView(text).setNegativeButton("Cancelar",null).setPositiveButton("Aplicar",null).show();
         d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
             if(!consent.equals(text.getText().toString().trim())) { text.setError("Digite "+consent); return; }
-            d.dismiss(); scan(new Install(plan,getNoBackupFilesDir()));
+            d.dismiss(); scan(job);
         });
     }
     private Library library;
@@ -335,7 +339,7 @@ public final class MainActivity extends Activity {
             }).show();
     }
     void copyConversion() {
-        String summary="Neural Four 0.6.0 • Android "+Build.VERSION.RELEASE+" • "+Build.MODEL+"\n"+namStatus;
+        String summary="Neural Four 0.7.0 • Android "+Build.VERSION.RELEASE+" • "+Build.MODEL+"\n"+namStatus;
         if(selected!=null) summary+="\n"+selected.nam.label+" • "+selected.rate+" Hz → 44100 Hz\n"
             +selected.profile()+" • "+selected.metrics()+"\nSHA256 pesos "+selected.nam.hash;
         getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("Neural Four",summary));
@@ -432,6 +436,7 @@ public final class MainActivity extends Activity {
         button(d,"Retirar da biblioteca",false,v->removeCapture());
     }
     @Override public void onCreate(Bundle b) {super.onCreate(b);
+        originalsPanel=new StockPanel(this);
         library=new Library(getNoBackupFilesDir());
         mode=Library.Mode.valueOf(getPreferences(0).getString("mode","FAST"));
         batch=BatchService.current;
@@ -444,7 +449,7 @@ public final class MainActivity extends Activity {
                 if(!existing.isEmpty()) select(existing.get(0));
             }
         }
-        File[] dirs=getNoBackupFilesDir().listFiles((dir,name)->name.startsWith("IR-") || name.startsWith("NAM-") || name.startsWith("FX-"));
+        File[] dirs=getNoBackupFilesDir().listFiles((dir,name)->name.startsWith("IR-") || name.startsWith("NAM-") || name.startsWith("FX-") || name.startsWith("ZOOM-"));
         if(dirs!=null) for(File d:dirs)
             if(Install.backupTarget(d)!=null && (saved==null || saved.lastModified()<d.lastModified())) saved=d;
         layout();}
@@ -468,7 +473,7 @@ public final class MainActivity extends Activity {
         add(top,logo,dp(40),dp(40),0,0);
         TextView brand=label(top,"   Neural Four",21,FG,true,0);
         brand.setLayoutParams(new LinearLayout.LayoutParams(0,WRAP_CONTENT,1));
-        TextView badge=label(top,writing?"GRAVANDO":batch!=null?"CONVERTENDO":result!=null?"G1X FOUR  •  USB":"0.6.0",11,writing?GOLD:MINT,true,0);
+        TextView badge=label(top,writing?"GRAVANDO":batch!=null?"CONVERTENDO":result!=null?"G1X FOUR  •  USB":"0.7.0",11,writing?GOLD:MINT,true,0);
         badge.setLayoutParams(new LinearLayout.LayoutParams(WRAP_CONTENT,WRAP_CONTENT));
         badge.setLetterSpacing(.10f); badge.setBackground(shape(TINT,20));
         badge.setPadding(dp(13),dp(8),dp(13),dp(8));
@@ -481,11 +486,16 @@ public final class MainActivity extends Activity {
             tab(tabs,"Zoom e IR",device,v->{managing=false; device=true; layout();});
         }
         if(managing && !busy && !blocked && batch==null) {
-            panel(page,wide); setContentView(scroll); return;
+            LinearLayout modes=add(page,box(0),MATCH_PARENT,WRAP_CONTENT,12,0);
+            tab(modes,"Originais Zoom",originals,v->{ originals=true; layout(); });
+            add(modes,new View(this),dp(8),1,0,0);
+            tab(modes,"NAM e IR",!originals,v->{ originals=false; layout(); });
+            if(originals) originalsPanel.show(page,wide); else panel(page,wide);
+            setContentView(scroll); return;
         }
         if(!device && !busy && !blocked) {
             studio(page,wide);
-            label(page,"Neural Four  0.6.0     /     NAM Core  •  G1X FOUR 2.00",12,DIM,false,18);
+            label(page,"Neural Four  0.7.0     /     NAM Core  •  G1X FOUR 2.00",12,DIM,false,18);
             setContentView(scroll); return;
         }
         LinearLayout body=add(page,box(wide?0:1),MATCH_PARENT,WRAP_CONTENT,20,0);
@@ -542,7 +552,7 @@ public final class MainActivity extends Activity {
         label(right,"Catálogo de efeitos",23,FG,true,0);
         stats=label(right,"",16,DIM,false,8);
         catalogue=add(right,box(1),MATCH_PARENT,WRAP_CONTENT,12,0);
-        label(page,"Neural Four  0.6.0     /     Teste local para firmware 2.00",12,DIM,false,18);
+        label(page,"Neural Four  0.7.0     /     Teste local para firmware 2.00",12,DIM,false,18);
         setContentView(scroll); refresh();
     }
     class Pedal extends View {
@@ -652,10 +662,13 @@ public final class MainActivity extends Activity {
                 names.add("FLST_SEQ.ZT2"); names.add("previsto.bin");
                 for(Install.Target t:Install.Target.values())
                     if(t!=Install.Target.INDEX && new File(saved,t.file).isFile()) names.add(t.file);
+                if(saved.getName().startsWith("ZOOM-"))
+                    for(Stock.Item item:Stock.catalog(getAssets().open("stock.tsv")))
+                        if(new File(saved,item.file).isFile()) names.add(item.file);
                 for(String name:names) {
                     zip.putNextEntry(new ZipEntry(name));
                     try(InputStream in=new FileInputStream(new File(saved,name))) {
-                        zip.write(Cab.bytes(in,20000));
+                        zip.write(Cab.bytes(in,65536));
                     }
                     zip.closeEntry();
                 }
@@ -736,14 +749,15 @@ public final class MainActivity extends Activity {
     }
     void scan(Install job) {
         if(busy || blocked || batch!=null) return;
+        originalsPanel.stock=null; originalsPanel.note="";
         device=true; managing=false; rack=null; rackNote="";
         if(job==null && cabinet!=null && cabinet.lite()) {
             cabinet=null; wavStatus=""; wavName="";
         }
-        busy=true; writing=job!=null && (job.manager==null || !job.manager.query()); failed=false; done=false; result=null;
+        busy=true; writing=job!=null && !job.query(); failed=false; done=false; result=null;
         detail="Mantenha o app aberto e o USB conectado.";
-        report="Neural Four 0.6.0 • Android "+Build.VERSION.RELEASE+" • "+Build.MODEL;
-        if(job!=null) report+="\n"+(job.manager==null?job.info():job.manager.description);
+        report="Neural Four 0.7.0 • Android "+Build.VERSION.RELEASE+" • "+Build.MODEL;
+        if(job!=null) report+="\n"+job.description();
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         layout();
         new Thread(()->{
@@ -762,7 +776,7 @@ public final class MainActivity extends Activity {
                         wavName="Origem • IR CAB instalado";
                         wavStatus=prepared==null?"":prepared.summary;
                     }
-                    String status=job==null?"":job.manager!=null?(job.manager.query()?"":"ALTERAÇÕES CONFERIDAS • VXTB3 preservado\n"):job.slot>0?"NAM INSTALADO • "+job.title()+" • módulos anteriores conferidos\n":cabinet.lite()?"IR LITE INSTALADO • VXTB3 e IR CAB intactos\n":
+                    String status=job==null?"":job.stock!=null?(job.query()?"LEITURA CONFERIDA\n":"ORIGINAIS CONFERIDOS\n"):job.manager!=null?(job.manager.query()?"":"ALTERAÇÕES CONFERIDAS • VXTB3 preservado\n"):job.slot>0?"NAM INSTALADO • "+job.title()+" • módulos anteriores conferidos\n":cabinet.lite()?"IR LITE INSTALADO • VXTB3 e IR CAB intactos\n":
                         "IR INSTALADO • VXTB3 intacto\n";
                     finishRead(r,status+r.report()+(prepared==null?"":"\nIR Lite preparado • "+prepared.summary),job);
                 });
@@ -780,8 +794,12 @@ public final class MainActivity extends Activity {
         blocked=job!=null && job.started && r==null;
         if(!blocked) getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if(job!=null && job.backup!=null) saved=job.backup;
-        busy=false; writing=false; done=job!=null && r!=null && (job.manager==null || !job.manager.query()); result=r; failed=r==null;
+        busy=false; writing=false; done=job!=null && r!=null && !job.query(); result=r; failed=r==null;
+        if(job!=null && job.stock!=null && r!=null) {
+            originalsPanel.finish(job.stock,done); device=false; managing=true; originals=true;
+        }
         if(job!=null && job.manager!=null && r!=null) {
+            originals=false;
             rack=job.manager.result; device=false; managing=true;
             rackNote=done?"Alterações conferidas • VXTB3 preservado":
                 job.manager.preview?"50 patches verificados • sem referência aos efeitos marcados. Nada gravado.":"";

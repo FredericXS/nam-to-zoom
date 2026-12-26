@@ -22,7 +22,7 @@ CAT,BANK,CAB = ir.CAT,ir.BANK_NAME,ir.CAB_NAME
 with tempfile.TemporaryDirectory() as tmp:
     d=Path(tmp)
     subprocess.run(['javac','-encoding','UTF-8','-d',tmp,
-                    *(str(APP/'src'/f'{x}.java') for x in ('Cab','Install','Four','Discovery','Nam','Rack','PatchUse')),
+                    *(str(APP/'src'/f'{x}.java') for x in ('Cab','Install','Four','Discovery','Nam','Rack','PatchUse','Stock')),
                     str(APP/'tests/Trial.java')],check=True)
     cmd=['java','-cp',tmp,'io.github.fredericxs.neuralfour.Trial',tmp]
     app=ROOT/'release/G1X-IR.pyz'

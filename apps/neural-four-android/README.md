@@ -1,10 +1,11 @@
-# Neural Four para Android · 0.6.0
+# Neural Four para Android · 0.7.0
 
-[Baixar o APK para Android ARM64](../../release/NeuralFour-0.6.0.apk) · [Versão 0.5.0](../../release/NeuralFour-0.5.0.apk)
+[Baixar o APK para Android ARM64](../../release/NeuralFour-0.7.0.apk) · [Versão 0.6.0](../../release/NeuralFour-0.6.0.apk)
 
 A aba **Capturas** converte arquivos NAM no tablet e guarda os resultados em uma
 biblioteca privada. A aba **Zoom e IR** mantém o leitor, os relatórios, as cópias
-de instalação e os gabinetes. O aplicativo não requer servidor, PC ou login.
+de instalação e os gabinetes. A conversão funciona offline. Para obter um
+original que ainda não está no tablet, o app usa uma conexão HTTPS com a Zoom.
 
 ## Modos de conversão
 
@@ -29,9 +30,54 @@ Versões de treino diferentes coexistem na biblioteca. A atualização reconhece
 conversões da 0.5.0 como Rápido. Os modelos Compact já compatíveis são
 importados diretamente, sem treino, uma única vez entre os modos.
 
-## Gerenciador de efeitos
+## Originais Zoom
 
-1. Mantenha o VXTB3 instalado. Em **Efeitos**, toque em **Ler efeitos da Zoom**.
+1. Atualize o aplicativo sem desinstalar a versão anterior. Conecte a G1X FOUR
+   2.00 por OTG, feche outros apps MIDI e abra **Efeitos → Originais Zoom →
+   Ler originais da Zoom**. Confira espaço, instalados e disponíveis.
+2. **Mapear uso nos patches** consulta as 50 memórias e identifica os efeitos
+   usados, mesmo desligados. **Mostrar instalados sem uso** filtra os candidatos
+   a remoção. O mapa é opcional. O app repete a verificação antes de remover.
+   Alterações ainda não salvas no patch ativo ficam fora desse mapa.
+3. Busque por nome, arquivo ou categoria. Marque cada efeito que deseja
+   instalar ou remover. A marca significa uma alteração pendente. O resumo
+   mostra cada operação e estima o espaço restante em páginas de 4.090 bytes.
+   O espaço inicial precisa cobrir as adições mais 16.360 bytes de margem.
+   Se faltar espaço, faça as remoções em um lote separado.
+4. **Baixar da Zoom** transfere os originais selecionados para o tablet.
+   O app verifica o nome no ZIP, tamanho, SHA-256, CRC, identificador e versão.
+   A instalação pode usar a cópia privada já verificada sem conexão de rede.
+   Se um pacote mudar no servidor ou estiver indisponível, a instalação com
+   esse download fica bloqueada.
+5. Para o primeiro teste, marque **um efeito disponível**. Depois do download,
+   toque em **Testar sem gravar**. A simulação via USB confere o catálogo,
+   a presença dos arquivos e as cópias locais. Para remoções, confere também
+   o uso e copia os efeitos para o tablet. Essa etapa só lê a pedaleira.
+6. Para gravar, selecione na pedaleira um patch salvo sem nenhum dos efeitos
+   a remover. Desative AUTO SAVE e silencie a saída. Toque em **Revisar alterações**.
+   Confira a lista e confirme com `INSTALAR` ou, se houver remoção, `APLICAR`.
+   Não troque de patch. Mantenha o app aberto, a alimentação e o USB conectados.
+   **Uma interrupção ao gravar o catálogo pode impedir a inicialização, sem
+   recuperação garantida.** Se ocorrer erro depois de começar a gravar,
+   mantenha a conexão e alimentação, não repita o procedimento, copie o
+   relatório e exporte a cópia em **Zoom e IR**.
+
+O app mantém a entrada de cada original no catálogo. Altera o indicador de
+instalação e, apenas no caso de SuperCho ausente com referência 1.40, oferece
+explicitamente a versão 1.50 da Zoom. Outras versões divergentes ficam
+protegidas. Nenhum módulo NAM ou IR é alvo deste painel. O app relê os novos
+arquivos e o catálogo antes de excluir arquivos desmarcados no índice.
+A cópia privada permanece disponível para reinstalação. Limpar os dados ou
+desinstalar o aplicativo apaga as cópias. O ZIP exportado é para preservação.
+
+A lista vem do [catálogo da Zoom](https://www.zoom.co.jp/archive/ZDLM/AllZDL3.lst),
+modelo G1X FOUR, 148 efeitos distintos. O APK inclui os metadados de identificação
+e verificação. Os arquivos de efeitos originais são obtidos individualmente da
+Zoom. Este projeto é independente e não tem vínculo com a Zoom.
+
+## NAM e IR personalizados
+
+1. Mantenha o VXTB3 instalado. Em **Efeitos → NAM e IR**, toque em **Ler efeitos da Zoom**.
    A consulta confere o catálogo e identifica os módulos pelo nome, ID,
    versão e conteúdo. O painel mostra a memória disponível e as posições
    personalizadas. Os efeitos de fábrica e o VXTB3 ficam protegidos.
@@ -135,7 +181,7 @@ O Android 0.2.1 instalou IR CAB. Mesmo com três slots vazios, a combinação
 VXTB3 → IR CAB mostrou PROCESS OVERFLOW. Na versão 0.3.0, **VXTB3 → IR Lite**
 funcionou sem sobrecarga. A reinicialização foi confirmada com o VXTB3 sozinho.
 A conversão 0.5.0 foi confirmada no tablet. Os três modos da versão 0.6.0
-passaram por testes em Linux via JVM e JNI. A versão 0.6.0 ainda aguarda
+passaram por testes em Linux via JVM e JNI. A versão 0.7.0 ainda aguarda
 teste físico no tablet, inclusive a leitura dos patches e as gravações do gerenciador.
 
 ## IR Lite com o VXTB3 e o IR CAB já instalados
@@ -246,7 +292,10 @@ OVERFLOW, ocorrer travamento ou ruído forte, silencie a saída e pare o teste.
 
 ## Privacidade
 
-Sem permissão de internet ou de leitura geral do armazenamento. A escolha
+A permissão de internet atende ao botão **Baixar da Zoom**. O servidor
+`www.zoom.co.jp` recebe o pedido do ZIP do efeito e o endereço IP da conexão.
+O app não envia capturas, IRs, patches ou o catálogo da pedaleira. Não solicita
+permissão de leitura geral do armazenamento. A escolha
 de um arquivo usa o seletor do Android. O relatório copiável lista o modelo
 do tablet, a versão do Android, identificadores de produto e interfaces USB,
 totais, estado da leitura e hashes. O aplicativo não lê números de série.
@@ -287,7 +336,16 @@ O teste `python tests/trial.py` verifica o conversor com NumPy e SoundFile.
 Adicione o caminho de um plano privado do VXTB3 como argumento para executar
 as transferências com o simulador do SDK de desenvolvimento. O pacote
 G1X-IR.pyz do repositório fornece o molde durante a compilação. A assinatura
-da versão 0.6.0 é a mesma usada em 0.3.0 e 0.5.0.
+da versão 0.7.0 é a mesma usada em 0.3.0, 0.5.0 e 0.6.0.
+
+Para conferir as referências públicas sem USB, use
+`python tests/stock_catalog.py | diff - stock.tsv`. O script aceita como argumento
+opcional uma pasta local com AllZDL3.lst e os ZIPs. Revise divergências antes
+de atualizar a lista. Com o SDK configurado, rode
+`python tests/stock.py /caminho/FLST_SEQ.ZT2 /pasta/dos/zips`. O teste confere
+os 148 pacotes, rejeita 148 arquivos modificados e simula 20 cenários de
+gerenciamento, incluindo uso nos patches, cópia, reinstalação offline, falta de
+espaço, catálogo desatualizado e interrupção de gravação.
 
 Para o teste do importador JVM, rode `python tests/imports.py /caminho/android-json.jar`
 com o org.json compatível com Android (por exemplo, com.vaadin.external.google

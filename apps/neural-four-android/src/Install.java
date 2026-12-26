@@ -24,6 +24,7 @@ final class Install {
         return 0;
     }
     static String backupTarget(File dir) {
+        if(dir.getName().startsWith("ZOOM-") && new File(dir,"previsto.bin").isFile()) return "Zoom";
         for(Target t:Target.values()) if(t!=Target.INDEX && new File(dir,t.file).isFile()) return t.file;
         return null;
     }
@@ -47,6 +48,17 @@ final class Install {
         }
         static Frame patch(int bank,int program) {
             return new Frame(new byte[]{70,0,0,(byte)bank,0,(byte)program,0},PATCH_READ);
+        }
+        static Frame original(Stock.Item item,int op) throws IOException {
+            // Only signed-catalogue names. 0 = check, 1 = write, 2 = read, 3 = delete.
+            ensure(op>=0 && op<=3 && item.file.matches("[A-Z0-9_-]{1,8}[.]ZD2"),"Arquivo Zoom inválido");
+            byte[] name=item.file.getBytes(StandardCharsets.US_ASCII);
+            int at=op==0?4:op==3?2:12;
+            byte[] b=new byte[at+name.length+1];
+            b[0]=96; b[1]=(byte)(op==0?37:op==3?36:32);
+            if(at==12) b[2]=(byte)op;
+            System.arraycopy(name,0,b,at,name.length);
+            return new Frame(b);
         }
         byte[] wire() { return data.clone(); }
     }
@@ -146,8 +158,14 @@ final class Install {
         String which=check==CHECK_REF?"Referência":null;
         for(Target t:Target.values()) if(check==t.check) which=t.file;
         ensure(which!=null,"Consulta inválida");
+        return status(p,check,null,which,log);
+    }
+    static long status(Port p,Stock.Item item,Progress log) throws IOException {
+        return status(p,null,Frame.original(item,0),item.file,log);
+    }
+    private static long status(Link p,Request check,Frame frame,String which,Progress log) throws IOException {
         try {
-            p.ask(check);
+            if(check!=null) p.ask(check); else ((Port)p).send(frame);
             byte[] b=p.ask(STATUS);
             // The marker at offset 4 in mock_pedal is not a cross-device
             // invariant. Like file_session.file_check, read the final 5 bytes.
@@ -195,9 +213,16 @@ final class Install {
         return state;
     }
     static void write(Port p,Target t,byte[] bytes) throws IOException {
+        writeFrames(p,t.open(true),t.open(false),bytes);
+    }
+    static void writeOriginal(Port p,Stock.Item item,byte[] bytes) throws IOException {
+        item.verify(bytes);
+        writeFrames(p,Frame.original(item,3),Frame.original(item,1),bytes);
+    }
+    private static void writeFrames(Port p,Frame erase,Frame open,byte[] bytes) throws IOException {
         try {
-            p.send(t.open(true));
-            p.send(t.open(false));
+            p.send(erase);
+            p.send(open);
             p.ask(STATUS);
             for(int offset=0;offset<bytes.length;offset+=512) {
                 p.send(block(bytes,offset,Math.min(512,bytes.length-offset)));
@@ -205,6 +230,12 @@ final class Install {
             }
         } finally { close(p); }
     }
+    Stock.Job stock;
+    Install(Stock.Job job,File root) {
+        stock=job; this.root=root; amp=null; slot=0; cab=null; expected=null;
+    }
+    boolean query() { return stock!=null?stock.query():manager!=null && manager.query(); }
+    String description() { return stock!=null?stock.description:manager!=null?manager.description:info(); }
     Rack.Job manager;
     Install(Rack.Job job,File root) {
         manager=job; this.root=root; amp=null; slot=0; cab=null; expected=null;
@@ -230,6 +261,7 @@ final class Install {
         identify(port);
         try {
             port.ask(ON);
+            if(stock!=null) return stock.run(this,port,root,log);
             if(manager!=null) return manager.run(this,port,root,log);
             log.note("Conferindo catálogo e VXTB3");
             byte[] old=readIndex(port);

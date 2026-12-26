@@ -101,36 +101,39 @@ final class Four {
         return readFile(port,Request.OPEN,SIZE);
     }
     static byte[] readFile(Link port,Request open,int expected) throws IOException {
-        ByteArrayOutputStream data=new ByteArrayOutputStream(SIZE);
         try {
             port.ask(open);
             port.ask(open);
-            for(int i=0;i<=128;i++) {
-                port.ask(Request.STATUS);
-                port.ask(Request.BLOCK);
-                byte[] b=port.ask(Request.STATUS);
-                ensure(Request.STATUS.matches(b) && b.length>=10,"Resposta de leitura curta");
-                int length=b[8]+128*b[9];
-                if (b[4]!=4 || length==0) {
-                    ensure(data.size()==expected, "Leitura incompleta • "+data.size()+" bytes");
-                    return data.toByteArray();
-                }
-                ensure(length>0 && data.size()+length<=expected &&
-                       b.length>=15+length+(length+6)/7,"Bloco inválido");
-                CRC32 crc=new CRC32();
-                for(int p=10,j=0,mask=0;j<length;j++) {
-                    if(j%7==0) mask=b[p++];
-                    int v=b[p++] | (((mask>>(6-j%7))&1)<<7);
-                    data.write(v);
-                    crc.update(v);
-                }
-                ensure((u35(b,b.length-5)&0xffffffffL)==(crc.getValue()^0xffffffffL),
-                       "Erro de CRC no bloco "+(i+1));
-            }
-            throw new IOException("Limite de blocos excedido");
+            return readBlocks(port,expected);
         } finally {
             try { port.ask(Request.CLOSE); } finally { port.ask(Request.END); }
         }
+    }
+    static byte[] readBlocks(Link port,int expected) throws IOException {
+        ByteArrayOutputStream data=new ByteArrayOutputStream(expected);
+        for(int i=0;i<=128;i++) {
+            port.ask(Request.STATUS);
+            port.ask(Request.BLOCK);
+            byte[] b=port.ask(Request.STATUS);
+            ensure(Request.STATUS.matches(b) && b.length>=10,"Resposta de leitura curta");
+            int length=b[8]+128*b[9];
+            if (b[4]!=4 || length==0) {
+                ensure(data.size()==expected, "Leitura incompleta • "+data.size()+" bytes");
+                return data.toByteArray();
+            }
+            ensure(length>0 && data.size()+length<=expected &&
+                   b.length>=15+length+(length+6)/7,"Bloco inválido");
+            CRC32 crc=new CRC32();
+            for(int p=10,j=0,mask=0;j<length;j++) {
+                if(j%7==0) mask=b[p++];
+                int v=b[p++] | (((mask>>(6-j%7))&1)<<7);
+                data.write(v);
+                crc.update(v);
+            }
+            ensure((u35(b,b.length-5)&0xffffffffL)==(crc.getValue()^0xffffffffL),
+                   "Erro de CRC no bloco "+(i+1));
+        }
+        throw new IOException("Limite de blocos excedido");
     }
     static final class Effect {
         final String name, version;

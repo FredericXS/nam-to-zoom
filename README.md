@@ -3,19 +3,23 @@
 Fork experimental do [nam2zoom v1.2.3](https://github.com/freelender/nam-to-zoom/tree/v1.2.3).
 A branch `g1x-four` acrescenta suporte experimental à G1X FOUR com firmware 2.00.
 
-[Neural Four para Android](apps/neural-four-android/README.md) · [APK 0.6.0](release/NeuralFour-0.6.0.apk)
+[Neural Four para Android](apps/neural-four-android/README.md) · [APK 0.7.0](release/NeuralFour-0.7.0.apk)
 
 No Galaxy Tab S9 FE com Android 16, a conexão MIDI USB via OTG funcionou.
 Com três slots vazios, **NAM VXTB3 → IR Lite** funcionou na G1X FOUR
 sem PROCESS OVERFLOW. O gabinete longo IR CAB gerou sobrecarga com o mesmo
 amplificador. Os blocos AMP e CABINET são independentes.
 
-A versão 0.6.0 oferece os modos Rápido, Equilibrado e Alta fidelidade para
-originais NAM compatíveis de 44,1 ou 48 kHz. Em **Efeitos**, é possível instalar
-e remover AMPs adicionais, IR Lite e IR CAB, verificar referências em patches
-e reinstalar módulos a partir das cópias internas. A instalação exige o VXTB3
-na G1X FOUR 2.00. O VXTB3 e os efeitos de fábrica ficam protegidos.
-A versão 0.6.0 foi testada em Linux e simulador. O teste em hardware está pendente.
+A versão 0.7.0 acrescenta **Efeitos → Originais Zoom**. Consulte os efeitos
+instalados, veja os patches que usam cada um, baixe os originais da Zoom e
+prepare instalações e remoções em lote. A lista usa 148 referências da G1X FOUR.
+O app protege versões desconhecidas e exige cópia verificada antes de remover.
+
+Em **Efeitos → NAM e IR**, o gerenciador de módulos personalizados exige o
+VXTB3. A aba **Capturas** mantém os modos Rápido, Equilibrado e Alta fidelidade.
+O novo gerenciador foi testado em simulador. A validação física está pendente.
+Comece por **Ler originais da Zoom** e **Testar sem gravar**. Uma interrupção
+durante a gravação do catálogo pode impedir a inicialização.
 
 **O instalador geral do desktop permanece desativado para a G1X FOUR.** O [teste restrito de um NAM](docs/G1X-FOUR.md#teste-restrito-de-um-nam)
 usa um utilitário separado e aceita apenas um módulo identificado pelo SHA-256.
