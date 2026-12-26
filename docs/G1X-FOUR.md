@@ -11,13 +11,72 @@ religar. Esse resultado vale para o módulo específico do teste.
 
 ## Biblioteca e conversão no Android
 
-O [Neural Four 0.7.0](../apps/neural-four-android/README.md) prepara originais
+O [Neural Four 0.8.0](../apps/neural-four-android/README.md) prepara originais
 no tablet em três modos e valida o Compact. O gerenciador instala e remove
-AMPs adicionais e IRs personalizados, preservando o VXTB3. A seção separada
+AMPs, drives e IRs personalizados, preservando o VXTB3. A seção separada
 **Originais Zoom** gerencia os efeitos nativos da G1X FOUR. Consulte o
 [procedimento e os limites](../apps/neural-four-android/README.md#originais-zoom)
 antes de alterar o catálogo. A validação dessa seção ainda é de simulador.
 O procedimento abaixo continua restrito ao primeiro NAM no Windows.
+
+## Dois NAM em série
+
+**Conclusão para a versão 0.8.0** — AMP e DRIVE podem coexistir no catálogo
+simulado. O uso simultâneo no mesmo patch tem alto risco de PROCESS OVERFLOW.
+A G1X FOUR 2.00 ainda precisa validar a nova categoria e o carregamento do par.
+
+O gerenciador mantém N2 a N5 em AMP (04, IDs 0x04001987 a 0x04001C87) e
+aloca D1 a D4 em DRIVE (03, IDs 0x03001D87 a 0x03002087), em passos de 0x100.
+O grupo, o identificador interno, o registro ZT2 e os campos DRIVE e DRV/DRIVE
+do ZD2 seguem a categoria escolhida. O teste compara código e dados fixos
+com o VXTB3. O motor Compact e a carga INFO permanecem iguais. Trocar a
+categoria de um modelo de amplificador não muda seu timbre para overdrive.
+
+| Recurso | Um NAM | Dois NAM |
+| --- | ---: | ---: |
+| Carga declarada no INFO | 150 | 300 |
+| Arquivos ZD2 | 18.560 B | 37.120 B |
+| Flash em páginas de 4.090 B | 20.450 B | 40.900 B |
+| Histórico das redes em RAM | 20.076 B | 40.152 B |
+| Chamadas do núcleo de duas amostras por bloco | 8 | 16 |
+
+A carga de 300 supera a soma de 270 que já gerou PROCESS OVERFLOW no
+teste físico anterior com o VXTB3 e o gabinete longo, sem outros efeitos.
+O limite de 270 documentado no SDK é de outro modelo. O valor exato da G1X
+e os ciclos disponíveis permanecem desconhecidos. Há cerca de 362,8 µs para
+o bloco completo de 16 amostras a 44,1 kHz, incluindo firmware e outros custos.
+A memória livre para arquivos não informa a capacidade de processamento.
+Reduzir o número no INFO sem reduzir o trabalho real poderia causar falhas.
+
+### Ensaio de áudio em computador
+
+O teste compila duas cópias do callback de áudio com pesos diferentes e
+memórias independentes. Compara o processamento de todo o sinal em duas
+passagens com a execução em série a cada bloco. Inclui aquecimento,
+mudanças de bypass, sentinelas e sinal de teste com variação de nível.
+Na execução local com duas capturas de amplificador disponíveis, as 131.072
+amostras em 8.192 blocos foram idênticas entre as duas execuções, sem falha
+das sentinelas. O resultado verifica a independência dos estados no host.
+Não mede ciclos do DSP, comportamento do carregador ou timbre de um pedal real.
+
+Para reproduzir na raiz do projeto em Linux, use a pasta que contém
+`sh_params.h` do AMP G1X e dois conjuntos privados de 659 float32 little-endian.
+
+```sh
+python tests/dual_nam.py /local/amp/build /local/drive.f32 /local/amp.f32
+```
+
+### Próximo experimento de redução de custo
+
+Uma hipótese é treinar apenas o DRIVE com dois canais internos e preservar o
+AMP de três canais. Com as mesmas 14 camadas, o número de multiplicações
+lineares por amostra do núcleo é `C + 14 × (4C² + C) + 8C + 1`, contando a
+projeção, convoluções, condicionamento, resíduos, saída e escala. Isso exclui
+ativações, controles, endereçamento e movimentação de dados. Com três canais
+são 574, com dois seriam 271. O par passaria de 1.148 para 845, queda teórica
+de 26,4% nesses produtos. A estimativa não se converte diretamente em carga
+INFO. A variante de 328 pesos ainda exige treino, validação de áudio em drives,
+implementação para o C674x e medição física. O APK mantém os 659 pesos atuais.
 
 ## Teste restrito de um NAM
 

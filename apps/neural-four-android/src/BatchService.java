@@ -15,6 +15,7 @@ public final class BatchService extends Service {
     static final class Batch {
         final ArrayList<Uri> items;
         final Library.Mode mode;
+        final Nam.Kind category;
         final long startTime=SystemClock.elapsedRealtime();
         String elapsed() {
             long seconds=(SystemClock.elapsedRealtime()-startTime)/1000;
@@ -23,12 +24,12 @@ public final class BatchService extends Service {
         volatile boolean cancel,finished;
         volatile String filename="",stage="Iniciando",last="",summary="";
         volatile int index,percent;
-        Batch(ArrayList<Uri> items,Library.Mode mode) { this.items=items; this.mode=mode; }
+        Batch(ArrayList<Uri> items,Library.Mode mode,Nam.Kind category) { this.category=category; this.items=items; this.mode=mode; }
     }
     static volatile Batch current;
-    static Batch start(Context app,ArrayList<Uri> uris,Library.Mode mode) {
+    static Batch start(Context app,ArrayList<Uri> uris,Library.Mode mode,Nam.Kind category) {
         if(current!=null && !current.finished) return current;
-        Batch b=new Batch(uris,mode);
+        Batch b=new Batch(uris,mode,category);
         current=b;
         try { app.startForegroundService(new Intent(app,BatchService.class)); }
         catch(RuntimeException e) {
@@ -110,7 +111,7 @@ public final class BatchService extends Service {
                 try {
                     byte[] raw;
                     try(InputStream in=getContentResolver().openInputStream(uri)) { raw=Cab.bytes(in,8388608); }
-                    Library.Entry entry=converter.prepare(raw,b.filename);
+                    Library.Entry entry=converter.prepare(raw,b.filename,b.category);
                     b.last=entry.key; ok++;
                 } catch(Exception e) {
                     if(!b.cancel) errors.append("\n").append(b.filename).append(" • ")

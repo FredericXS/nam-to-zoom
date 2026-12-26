@@ -14,12 +14,11 @@ final class Install {
     static final int AMP_MIN=36810;
     private final Nam amp;
     final int slot;
-    private static final Target[] AMPS={Target.A2,Target.A3,Target.A4,Target.A5};
-    static int available(Result r) {
-        outer: for(int i=0;i<AMPS.length;i++) {
-            Target t=AMPS[i];
+    static int available(Result r,Nam.Kind kind) {
+        outer: for(Target t:Target.values()) {
+            if(t.kind()!=kind) continue;
             for(Effect e:r.effects) if(e.name.equalsIgnoreCase(t.file) || e.id==t.id) continue outer;
-            return i+2;
+            return t.slot();
         }
         return 0;
     }
@@ -28,12 +27,16 @@ final class Install {
         for(Target t:Target.values()) if(t!=Target.INDEX && new File(dir,t.file).isFile()) return t.file;
         return null;
     }
-    String title() { return amp==null?cab.name():"N"+slot+" "+amp.label; }
+    String title() { return amp==null?cab.name():amp.kind+" • "+amp.kind.prefix+slot+" "+amp.label; }
     String info() {
         return title()+(amp==null?" • "+cab.summary+"\nSHA256 IR "+cab.hash:" • Compact 44100 Hz\nSHA256 pesos "+amp.hash);
     }
     static final int MINIMUM=28630;
-    private Target target() { return amp!=null?AMPS[slot-2]:cab.lite()?Target.LITE:Target.CAB; }
+    private Target target() {
+        if(amp==null) return cab.lite()?Target.LITE:Target.CAB;
+        for(Target t:Target.values()) if(t.kind()==amp.kind && t.slot()==slot) return t;
+        throw new IllegalArgumentException("Posição desconhecida");
+    }
     interface Port extends Link { byte[] send(Frame frame) throws IOException; }
     static final class Frame {
         private final byte[] data;
@@ -69,6 +72,10 @@ final class Install {
         A3("N2ZAM3.ZD2",0x04001a87,READ_A3,CHECK_A3,Nam.LENGTH),
         A4("N2ZAM4.ZD2",0x04001b87,READ_A4,CHECK_A4,Nam.LENGTH),
         A5("N2ZAM5.ZD2",0x04001c87,READ_A5,CHECK_A5,Nam.LENGTH),
+        D1("N2ZDR1.ZD2",Nam.Kind.DRIVE.id(1),READ_D1,CHECK_D1,Nam.LENGTH),
+        D2("N2ZDR2.ZD2",Nam.Kind.DRIVE.id(2),READ_D2,CHECK_D2,Nam.LENGTH),
+        D3("N2ZDR3.ZD2",Nam.Kind.DRIVE.id(3),READ_D3,CHECK_D3,Nam.LENGTH),
+        D4("N2ZDR4.ZD2",Nam.Kind.DRIVE.id(4),READ_D4,CHECK_D4,Nam.LENGTH),
         INDEX("FLST_SEQ.ZT2",0,OPEN,CHECK_CAT,SIZE);
         final int id,length;
         final Request read,check;
@@ -76,6 +83,11 @@ final class Install {
         Target(String name,int id,Request read,Request check,int length) {
             file=name; this.id=id; this.read=read; this.check=check; this.length=length;
         }
+        Nam.Kind kind() {
+            for(Nam.Kind k:Nam.Kind.values()) if((id>>>24)==k.group) return k;
+            return null;
+        }
+        int slot() { return (id-kind().base)>>>8; }
         Frame open(boolean erase) {
             byte[] name=file.getBytes(StandardCharsets.US_ASCII);
             int at=erase?2:12;
@@ -104,7 +116,7 @@ final class Install {
     private byte[] addEffect(byte[] old) throws IOException {
         Result before=parse(old);
         ensure(before.nam,"NAM ausente");
-        if(amp!=null) ensure(slot>=2 && slot<=5 && available(before)==slot,"Posição de NAM indisponível");
+        if(amp!=null) ensure(amp.kind.accepts(slot) && available(before,amp.kind)==slot,"Posição de NAM indisponível");
         else ensure(before.cab==cab.lite() && !before.lite,"Combinação de gabinetes inesperada");
         for(Effect e:before.effects)
             ensure(!e.name.equalsIgnoreCase(target().file) && e.id!=target().id,"Efeito já registrado ou ID ocupado");
@@ -206,7 +218,7 @@ final class Install {
             for(Target t:Target.values()) {
                 if(t==Target.INDEX || t.id!=e.id || !t.file.equals(e.name)) continue;
                 byte[] data=readFile(p,t.read,t.length);
-                if(e.group==4) amp.distinct(data);
+                if(t.kind()!=null) amp.distinct(data);
                 state.put(t,Cab.sha(data));
             }
         }

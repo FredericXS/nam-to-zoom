@@ -29,7 +29,28 @@ final class Converter {
     private void note(String text,int pct) throws IOException {
         ensure(listener.update(text,pct),"Conversão cancelada");
     }
-    Library.Entry prepare(byte[] b,String filename) throws IOException {
+    private static Nam.Kind detect(JSONObject metadata) {
+        if(metadata==null) return Nam.Kind.AMP;
+        String exported=metadata.optString("neural_four_category","");
+        if(exported.equals("DRIVE") || exported.equals("AMP")) return Nam.Kind.valueOf(exported);
+        String gear=metadata.optString("gear_type","").toLowerCase(Locale.ROOT).trim();
+        if(gear.matches("amp|amplifier|amp_head|amp_cab|combo")) return Nam.Kind.AMP;
+        String type=gear+" "+metadata.optString("pedal_type","").toLowerCase(Locale.ROOT);
+        if(gear.equals("pedal") || gear.equals("stompbox"))
+            type+=" "+metadata.optString("tone_type","").toLowerCase(Locale.ROOT);
+        type=type.replace('_',' ');
+        return type.matches(".*\\b(overdrive|distortion|fuzz|boost|drive)\\b.*")?Nam.Kind.DRIVE:Nam.Kind.AMP;
+    }
+    private Library.Entry reuse(Library.Entry saved,Nam.Kind requested) throws IOException {
+        note("Já está na biblioteca",100);
+        if(requested!=null && saved.nam.kind!=requested) {
+            saved=saved.categorize(requested);
+            library.save(saved);
+        }
+        return saved;
+    }
+    Library.Entry prepare(byte[] b,String filename) throws IOException { return prepare(b,filename,null); }
+    Library.Entry prepare(byte[] b,String filename,Nam.Kind requested) throws IOException {
         note("Lendo a captura",0);
         ensure(b.length>0 && b.length<=8388608,"Arquivo vazio ou maior que 8 MiB");
         String sourceHash=Cab.sha(b);
@@ -38,7 +59,8 @@ final class Converter {
         if(name.length()>120) name=name.substring(0,120);
         Library.Entry saved;
         try { saved=library.fetch(key); } catch(IOException corrupted) { saved=null; }
-        if(saved!=null) { note("Já está na biblioteca",100); return saved; }
+        if(saved!=null) return reuse(saved,requested);
+        Nam.Kind detected=Nam.Kind.AMP;
         Nam nam=null;
         int hz=44100;
         double esr=-1,cor=-1;
@@ -46,6 +68,7 @@ final class Converter {
         else {
             try {
                 JSONObject root=new JSONObject(new String(b,StandardCharsets.UTF_8));
+                detected=detect(root.optJSONObject("metadata"));
                 Object sample=root.has("sample_rate")?root.get("sample_rate"):Integer.valueOf(48000);
                 ensure(sample instanceof Number,"Taxa de amostragem inválida");
                 double rate=((Number)sample).doubleValue();
@@ -63,7 +86,7 @@ final class Converter {
         if(nam!=null && mode!=Library.Mode.FAST) {
             key=sourceHash;
             try { saved=library.fetch(key); } catch(IOException invalid) { saved=null; }
-            if(saved!=null && saved.esr<0) { note("Já está na biblioteca",100); return saved; }
+            if(saved!=null && saved.esr<0) return reuse(saved,requested);
         }
         if(nam==null) {
             note("Preparando o modelo",1);
@@ -82,6 +105,7 @@ final class Converter {
             String label=name.replaceFirst("(?i)\\.nam$","").toUpperCase(Locale.ROOT).replaceAll("[^A-Z0-9]","");
             nam=new Nam(output,label.isEmpty()?"AMP":label.substring(0,Math.min(5,label.length())));
         }
+        nam=new Nam(nam.values(),nam.label,requested==null?detected:requested);
         Library.Entry entry=new Library.Entry(key,name,nam,hz,esr,cor,esr<0?Library.Mode.FAST:mode);
         note("Salvando na biblioteca",100);
         library.save(entry);

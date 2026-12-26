@@ -157,7 +157,7 @@ final class StockPanel {
     private void download() {
         if(a.busy || a.blocked) return;
         List<Stock.Item> requests=stock.downloads();
-        a.busy=true; a.preparing=true; a.report="Neural Four 0.7.0 • Download Zoom";
+        a.busy=true; a.preparing=true; a.report="Neural Four 0.8.0 • Download Zoom";
         a.detail="Baixando para o tablet…"; a.failed=false; a.done=false; a.layout();
         new Thread(()->{
             int n=0;

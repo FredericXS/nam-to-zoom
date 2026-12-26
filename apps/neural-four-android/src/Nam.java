@@ -12,9 +12,22 @@ final class Nam {
     static final int LENGTH=18560, COUNT=659, OFFSET=12334, BYTES=COUNT*4;
     static final String VX="b94e94df38159ac8d37ad4b182c74ce58e8aea65ca4237da56210c24130367bf";
     private static final String BANK="15b1891c0ce87b696a8b28374969b498cb7f5bcb52586919588733e4ed6aa672";
+    enum Kind {
+        AMP(4,2,"N",0x04001787), DRIVE(3,1,"D",0x03001c87);
+        final int group,first,base;
+        final String prefix;
+        Kind(int group,int first,String prefix,int base) {
+            this.group=group; this.first=first; this.prefix=prefix; this.base=base;
+        }
+        int id(int slot) { return base+(slot<<8); }
+        boolean accepts(int slot) { return slot>=first && slot<first+4; }
+    }
+    final Kind kind;
     final String label, hash;
     private final byte[] weights;
-    Nam(byte[] values,String label) throws IOException {
+    Nam(byte[] values,String label) throws IOException { this(values,label,Kind.AMP); }
+    Nam(byte[] values,String label,Kind kind) throws IOException {
+        this.kind=kind;
         ensure(values.length==BYTES && label.matches("[A-Z0-9_-]{1,5}"),"Nome ou quantidade de pesos inválida");
         weights=values.clone();
         ByteBuffer f=ByteBuffer.wrap(weights).order(ByteOrder.LITTLE_ENDIAN);
@@ -48,17 +61,28 @@ final class Nam {
         ensure(!Arrays.equals(weights,Arrays.copyOfRange(existing,OFFSET,OFFSET+BYTES)),
                 "Essa captura já está na pedaleira");
     }
+    private static void ascii(byte[] b,int pos,int length,String text) {
+        byte[] a=text.getBytes(StandardCharsets.US_ASCII);
+        Arrays.fill(b,pos,pos+length,(byte)0);
+        System.arraycopy(a,0,b,pos,a.length);
+    }
     byte[] build(byte[] vx,int slot,int id) throws IOException {
-        ensure(VX.equals(Cab.sha(vx)) && slot>=2 && slot<=5 && id==0x04001787+(slot<<8),
-                "Molde ou número de amplificador inválido");
+        ensure(VX.equals(Cab.sha(vx)) && kind.accepts(slot) && id==kind.id(slot),
+                "Molde, categoria ou posição de NAM inválida");
         distinct(vx);
         byte[] b=vx.clone();
-        byte[] name=("N"+slot+" "+label).getBytes(StandardCharsets.US_ASCII);
+        String name=kind.prefix+slot+" "+label;
         ByteBuffer buf=ByteBuffer.wrap(b).order(ByteOrder.LITTLE_ENDIAN);
+        b[95]=(byte)kind.group;
         buf.putInt(96,id);
-        for(int pos:new int[]{100,11590}) {
-            Arrays.fill(b,pos,pos+(pos==100?11:12),(byte)0);
-            System.arraycopy(name,0,b,pos,name.length);
+        ascii(b,100,11,name);
+        ascii(b,11590,12,name);
+        if(kind==Kind.DRIVE) {
+            // Stock G1X DRIVE uses group 03, DRIVE header and DRV/DRIVE INFO.
+            // Keep INFO load (150), DSP code, controls and delay allocation intact.
+            ascii(b,111,11,"DRIVE");
+            ascii(b,566,12,"DRVDRIVE");
+            for(int pos:new int[]{446,504}) ascii(b,pos,50,"Single Compact drive. Use one NAM per patch.");
         }
         System.arraycopy(weights,0,b,OFFSET,BYTES);
         buf.putInt(8,crc(b));

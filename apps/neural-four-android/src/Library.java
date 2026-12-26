@@ -44,7 +44,10 @@ final class Library {
                 String.format(new Locale("pt","BR"),"ESR %.2f%%   •   Correlação %.4f",esr*100,cor);
         }
         Entry rename(String label) throws IOException {
-            return new Entry(key,source,new Nam(nam.values(),label),rate,esr,cor,mode);
+            return new Entry(key,source,new Nam(nam.values(),label,nam.kind),rate,esr,cor,mode);
+        }
+        Entry categorize(Nam.Kind kind) throws IOException {
+            return new Entry(key,source,new Nam(nam.values(),nam.label,kind),rate,esr,cor,mode);
         }
         byte[] export() throws JSONException {
             JSONObject l=new JSONObject().put("input_size",1).put("condition_size",1)
@@ -72,7 +75,7 @@ final class Library {
         }
         private JSONObject base(String type) throws JSONException {
             return new JSONObject().put("version","0.7.0").put("architecture",type).put("sample_rate",44100)
-                .put("metadata",new JSONObject().put("name",nam.label));
+                .put("metadata",new JSONObject().put("name",nam.label).put("neural_four_category",nam.kind.name()));
         }
     }
     private File target(String hash) { return new File(dir,hash+".compact"); }
@@ -91,8 +94,11 @@ final class Library {
             int code=in.read();
             ensure(code<Mode.values().length,"Modo inválido");
             Mode mode=code==-1?Mode.FAST:Mode.values()[code];
-            ensure(in.read()==-1,"Dados extras");
-            return new Entry(key,name,new Nam(values,label),hz,e,c,mode);
+            // Versions through 0.7 either omit the mode or end immediately after it.
+            int category=in.read();
+            ensure((category==-1 || category==1) && in.read()==-1,"Categoria inválida");
+            Nam.Kind kind=category==1?Nam.Kind.DRIVE:Nam.Kind.AMP;
+            return new Entry(key,name,new Nam(values,label,kind),hz,e,c,mode);
         }
     }
     List<Entry> entries() {
@@ -113,7 +119,8 @@ final class Library {
             out.writeUTF(entry.key); out.writeUTF(entry.source); out.writeUTF(entry.nam.label);
             out.writeInt(entry.rate); out.writeDouble(entry.esr); out.writeDouble(entry.cor);
             out.write(entry.nam.values());
-            if(entry.mode!=Mode.FAST) out.writeByte(entry.mode.ordinal());
+            if(entry.mode!=Mode.FAST || entry.nam.kind==Nam.Kind.DRIVE) out.writeByte(entry.mode.ordinal());
+            if(entry.nam.kind==Nam.Kind.DRIVE) out.writeByte(1);
         }
         byte[] bytes=buffer.toByteArray();
         File tmp=File.createTempFile("new-",".tmp",dir);
@@ -124,7 +131,7 @@ final class Library {
             }
             Files.move(tmp.toPath(),target(entry.key).toPath(),StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);
             Entry read=fetch(entry.key);
-            ensure(read!=null && read.nam.hash.equals(entry.nam.hash),"Falha ao salvar o Compact");
+            ensure(read!=null && read.nam.kind==entry.nam.kind && read.nam.hash.equals(entry.nam.hash),"Falha ao salvar o Compact");
         } finally { tmp.delete(); }
     }
     boolean remove(Entry entry) { return target(entry.key).delete(); }

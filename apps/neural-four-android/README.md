@@ -1,11 +1,38 @@
-# Neural Four para Android · 0.7.0
+# Neural Four para Android · 0.8.0
 
-[Baixar o APK para Android ARM64](../../release/NeuralFour-0.7.0.apk) · [Versão 0.6.0](../../release/NeuralFour-0.6.0.apk)
+[Baixar o APK para Android ARM64](../../release/NeuralFour-0.8.0.apk) · [Versão 0.7.0](../../release/NeuralFour-0.7.0.apk)
 
 A aba **Capturas** converte arquivos NAM no tablet e guarda os resultados em uma
 biblioteca privada. A aba **Zoom e IR** mantém o leitor, os relatórios, as cópias
 de instalação e os gabinetes. A conversão funciona offline. Para obter um
 original que ainda não está no tablet, o app usa uma conexão HTTPS com a Zoom.
+
+## AMP e DRIVE
+
+Em **Capturas → Importar .nam**, escolha os arquivos e uma categoria para o lote.
+Em **Automática**, o app decide por arquivo. Procura a categoria exportada
+pelo Neural Four ou os campos de equipamento e pedal nos metadados. Reconhece
+overdrive, distorção, fuzz e boost quando indicados em inglês. Um amplificador
+saturado continua em AMP. Quando falta informação, o padrão é AMP. Confira
+a categoria antes de instalar, principalmente em arquivos sem metadados.
+
+| Categoria | Grupo da Zoom | Posições novas | Arquivos |
+| --- | --- | --- | --- |
+| AMP | 04 | N2 a N5 | N2ZAM2.ZD2 a N2ZAM5.ZD2 |
+| DRIVE | 03 | D1 a D4 | N2ZDR1.ZD2 a N2ZDR4.ZD2 |
+
+As capturas existentes continuam em AMP. Para alterar o destino, toque em
+**AMP** ou **DRIVE** na ficha da captura. O app guarda a escolha e reutiliza os
+pesos. Ao reimportar um arquivo em Automática, a escolha salva é preservada.
+As mudanças na biblioteca valem para a próxima instalação. Para mover um
+NAM já instalado, remova-o em **Efeitos → NAM e IR** e depois instale-o na
+nova categoria. A remoção é bloqueada se algum patch salvo usar o módulo.
+O VXTB3 fica protegido. Os controles Input, Bass, Treb e Vol são os mesmos
+nas duas categorias.
+
+**Use um NAM por patch.** As oito posições são opções no catálogo. A carga
+de dois NAM em série sugere alto risco de PROCESS OVERFLOW. Consulte a
+[análise técnica](../../docs/G1X-FOUR.md#dois-nam-em-série).
 
 ## Modos de conversão
 
@@ -129,23 +156,21 @@ Zoom. Este projeto é independente e não tem vínculo com a Zoom.
    ao menos 36.810 bytes livres. Selecione um patch de fábrica, desligue AUTO SAVE
    e silencie a saída. Use alimentação estável e OTG com cabo de dados.
    **Consultar pedaleira** faz uma leitura e volta à captura selecionada.
-5. **Revisar instalação** mostra o destino AMP. É uma gravação experimental.
+5. **Revisar instalação** mostra a categoria e a posição. É uma gravação experimental.
    Um erro de escrita no catálogo ou módulo incompatível pode impedir a
    inicialização, sem recuperação garantida. Só se aceitar o risco, digite
    `INSTALAR NAM` e toque em **Instalar**. Mantenha a alimentação, o app
    aberto em primeiro plano e o USB conectado.
 6. Aguarde **NAM INSTALADO**. Se a gravação falhar, não repita nem reinicie.
    Mantenha a conexão e a alimentação, copie o relatório e exporte a cópia.
-7. Em outro patch, teste o novo AMP seguido de **IR Lite** com volume baixo.
-   Deixe os outros três slots vazios. Use um amplificador por vez e preserve
-   o patch do VXTB3. Não salve o primeiro teste antes de conferir o áudio.
+7. Para o primeiro teste, selecione o novo NAM sozinho em outro patch com
+   volume baixo e os quatro outros slots vazios. Preserve o patch do VXTB3.
+   Confira a categoria, o áudio, o bypass e os controles antes de salvar.
 
-As posições N2 a N5 são quatro entradas adicionais do catálogo. O app usa a
-primeira livre entre N2ZAM2.ZD2 e N2ZAM5.ZD2, com IDs de 0x04001987 a
-0x04001C87. O código do amplificador vem do VXTB3 já instalado e identificado
-pelo SHA-256. O app verifica se os pesos já existem, bloqueia a sobrescrita do
-arquivo de destino, salva o índice anterior e o previsto e relê os módulos
-após a gravação. A inclusão preserva os patches. O gerenciador permite remover os AMPs adicionais e os dois IRs.
+O app usa a primeira posição livre da categoria. O código de áudio vem do
+VXTB3 instalado e verificado pelo SHA-256. O app rejeita pesos duplicados
+entre categorias, protege o arquivo de destino contra sobrescrita, salva o
+índice anterior e o previsto e relê os arquivos. A instalação não edita patches.
 
 ## Conversão e limites
 
@@ -181,7 +206,7 @@ O Android 0.2.1 instalou IR CAB. Mesmo com três slots vazios, a combinação
 VXTB3 → IR CAB mostrou PROCESS OVERFLOW. Na versão 0.3.0, **VXTB3 → IR Lite**
 funcionou sem sobrecarga. A reinicialização foi confirmada com o VXTB3 sozinho.
 A conversão 0.5.0 foi confirmada no tablet. Os três modos da versão 0.6.0
-passaram por testes em Linux via JVM e JNI. A versão 0.7.0 ainda aguarda
+passaram por testes em Linux via JVM e JNI. A versão 0.8.0 ainda aguarda
 teste físico no tablet, inclusive a leitura dos patches e as gravações do gerenciador.
 
 ## IR Lite com o VXTB3 e o IR CAB já instalados
@@ -307,6 +332,20 @@ exportação e as cópias de instalação podem conter dados pessoais.
 
 ## Compilação e testes
 
+Para o ensaio de AMP e DRIVE sem USB, com o SDK e as dependências descritos
+abaixo, rode a partir da pasta do app
+
+```sh
+python tests/drive.py /local/FLST_SEQ.ZT2 /local/N2ZBANK.ZD2 /local/out.nam /local/android-json.jar
+```
+
+Use um índice original sem NAM, o módulo VXTB3 já adaptado de 18.560 bytes
+e um Compact diferente. O ensaio verifica metadados, biblioteca antiga,
+exportação e 12 cenários MIDI. Inclui ocupação das oito posições, alterações
+mistas, destino ocupado, falta de memória, módulo alterado, uso em patch
+com bypass, duplicidade, remoção e restauração. Os arquivos ficam locais.
+
+
 Primeiro gere o molde com o comando de compilação do IR Lite descrito acima. O arquivo gerado fica fora do Git. O script `release/empty_cab_templates.py` prepara os dois moldes vazios para o APK.
 
 Use Linux x86-64, Python 3, Git, JDK 21, Android SDK Platform 35, Build Tools
@@ -336,7 +375,7 @@ O teste `python tests/trial.py` verifica o conversor com NumPy e SoundFile.
 Adicione o caminho de um plano privado do VXTB3 como argumento para executar
 as transferências com o simulador do SDK de desenvolvimento. O pacote
 G1X-IR.pyz do repositório fornece o molde durante a compilação. A assinatura
-da versão 0.7.0 é a mesma usada em 0.3.0, 0.5.0 e 0.6.0.
+da versão 0.8.0 é a mesma usada em 0.6.0 e 0.7.0.
 
 Para conferir as referências públicas sem USB, use
 `python tests/stock_catalog.py | diff - stock.tsv`. O script aceita como argumento

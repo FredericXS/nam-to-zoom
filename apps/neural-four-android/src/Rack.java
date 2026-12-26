@@ -9,7 +9,7 @@ import static io.github.fredericxs.neuralfour.Four.*;
 import static io.github.fredericxs.neuralfour.Four.Request.*;
 import static io.github.fredericxs.neuralfour.Install.*;
 
-/** The only editable slots are the six independent, verifiable Neural Four modules. */
+/** The only editable slots are the independent, verifiable Neural Four modules. */
 final class Rack {
     static final class Item {
         final Target t;
@@ -22,12 +22,12 @@ final class Rack {
                 Cab.verify(bytes,t==Target.LITE);
                 title=t==Target.LITE?"IR Lite":"IR CAB"; weights=null;
             } else {
-                int slot=t.ordinal()-Target.A2.ordinal()+2;
+                int slot=t.slot();
                 String name=new String(bytes,100,11,StandardCharsets.US_ASCII).trim();
-                ensure(name.startsWith("N"+slot+" "),"Identificação do AMP divergente");
-                Nam n=new Nam(Arrays.copyOfRange(bytes,Nam.OFFSET,Nam.OFFSET+Nam.BYTES),name.substring(3));
-                ensure(Arrays.equals(bytes,n.build(vx,slot,t.id)),"AMP diferente do modelo verificado");
-                weights=n.hash; title=name;
+                ensure(name.startsWith(t.kind().prefix+slot+" "),"Identificação do NAM divergente");
+                Nam n=new Nam(Arrays.copyOfRange(bytes,Nam.OFFSET,Nam.OFFSET+Nam.BYTES),name.substring(3),t.kind());
+                ensure(Arrays.equals(bytes,n.build(vx,slot,t.id)),"NAM diferente do modelo verificado");
+                weights=n.hash; title=t.kind()+" • "+name;
             }
         }
         int pages() { return ((t.length+4089)/4090)*4090; }
@@ -80,12 +80,12 @@ final class Rack {
         return new Item(c.lite()?Target.LITE:Target.CAB,c.data(),vx);
     }
     void add(Nam nam) throws IOException {
-        for(Target t:Target.values()) if(t!=Target.INDEX && t.id>>>24==4 && !installed.containsKey(t)
+        for(Target t:Target.values()) if(t.kind()==nam.kind && !installed.containsKey(t)
                 && !conflicts.contains(t) && !changes.containsKey(t)) {
-            int slot=t.ordinal()-Target.A2.ordinal()+2;
+            int slot=t.slot();
             select(new Item(t,nam.build(vx,slot,t.id),vx)); return;
         }
-        throw new IOException("Sem posição AMP livre. Aplique as remoções antes de reutilizar a posição.");
+        throw new IOException("Sem posição "+nam.kind+" livre. Aplique as remoções antes de reutilizar a posição.");
     }
     void select(Item it) throws IOException {
         Target t=it.t;
